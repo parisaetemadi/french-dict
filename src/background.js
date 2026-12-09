@@ -3,7 +3,18 @@
 // - a right-click menu mirrors the selection path for pages that swallow mouseup
 import { lookup } from './lib/lookup.js';
 import { tableOf } from './lib/conjugation.js';
-import { examples } from './lib/sources.js';
+import { examples, french, audioUrl } from './lib/sources.js';
+
+// One recording per word, remembered: a conjugation table is a lot of clicks.
+const voices = new Map();
+
+async function recording(word) {
+  const key = word.toLowerCase();
+  if (voices.has(key)) return voices.get(key);
+  const url = await french(key).then((r) => audioUrl(r.audio)).catch(() => null);
+  voices.set(key, url);
+  return url;
+}
 
 // Nothing here may throw synchronously: a listener that throws leaves the
 // sender waiting until the port closes.
@@ -11,6 +22,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   try {
     if (msg?.type === 'lookup') { lookup(msg.word).then(reply, (e) => reply({ error: String(e) })); return true; }
     if (msg?.type === 'examples') { examples(msg.word, msg.page).then(reply, () => reply({ items: [], more: false })); return true; }
+    if (msg?.type === 'audio') { recording(msg.word).then((url) => reply({ url }), () => reply({ url: null })); return true; }
     if (msg?.type === 'conjugate') { tableOf(msg.lemma).then(reply, () => reply(null)); return true; }
   } catch (e) {
     reply({ error: String(e) });

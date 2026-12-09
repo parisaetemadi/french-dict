@@ -10,7 +10,8 @@ you can page through. No copy-paste, no tab switch, no account, no cost.
 |---|---|
 | Definitions | French (Wiktionnaire) and English (Wiktionary), one click apart |
 | Pronunciation | IPA + the human recording from Wikimedia Commons, falling back to the browser's French voice |
-| Hear any form | click a conjugated form to hear it, or the speaker on a tense to hear all six |
+| Hear any form | click a conjugated form for its own human recording where Lingua Libre has one, or the speaker on a tense to hear all six |
+| Voice | pick which French voice reads, and how fast, in the options |
 | Conjugation | all 16 tenses, simple and compound, reflexives and agreement included — offline |
 | Examples | French sentences from Tatoeba, no translation, each batch ordered from plain to involved; click one to hear it |
 | Saved words | star a word, export the list as CSV for Anki |

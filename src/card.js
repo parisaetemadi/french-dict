@@ -15,22 +15,48 @@
 
   const SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9H4zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM15 1.2v2.1a8.5 8.5 0 0 1 0 17.4v2.1A10.6 10.6 0 0 0 15 1.2z"/></svg>';
 
+  // Voice quality, best first:
+  // 1. a human recording from Wikimedia Commons, for a single word
+  // 2. the chosen system voice, or the best French one installed
+  // 3. any French voice at all
   let audio;
-  function speak(text, url) {
-    if (url) {
-      audio?.pause();
-      audio = new Audio(url);
-      audio.play().catch(() => speak(text, null));
-      return;
-    }
+  let voicePref = null;
+  let rate = 0.95;
+
+  // macOS and Windows name their better voices; plain ones come last.
+  const VOICE_RANK = /premium|enhanced|neural|siri|google/i;
+
+  const frenchVoices = () => (window.speechSynthesis?.getVoices() || [])
+    .filter((v) => v.lang?.toLowerCase().startsWith('fr'))
+    .sort((a, b) => (VOICE_RANK.test(b.name) ? 1 : 0) - (VOICE_RANK.test(a.name) ? 1 : 0)
+      || (a.lang === 'fr-FR' ? -1 : 1));
+
+  function tts(text) {
     if (!window.speechSynthesis) return;
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'fr-FR';
-    u.rate = 0.95;
-    const v = speechSynthesis.getVoices().find((x) => x.lang?.startsWith('fr'));
-    if (v) u.voice = v;
+    u.rate = rate;
+    const all = frenchVoices();
+    u.voice = all.find((v) => v.name === voicePref) || all[0] || null;
     speechSynthesis.cancel();
     speechSynthesis.speak(u);
+  }
+
+  function play(url, fallback) {
+    audio?.pause();
+    audio = new Audio(url);
+    audio.playbackRate = Math.max(0.5, Math.min(1, rate));
+    audio.play().catch(() => tts(fallback));
+  }
+
+  // `word` asks for the recording of that exact word before falling back.
+  function speak(text, url, word) {
+    if (url) { play(url, text); return; }
+    if (word) {
+      ask({ type: 'audio', word }).then((r) => (r?.url ? play(r.url, text) : tts(text)));
+      return;
+    }
+    tts(text);
   }
 
   // The service worker sleeps and is woken per message. If it fails to wake,
@@ -105,7 +131,7 @@
           const s = el('span', 'fd-form');
           s.append(document.createTextNode(r.display));
           s.title = 'Écouter';
-          s.addEventListener('click', () => speak(r.display));
+          s.addEventListener('click', () => speak(r.display, null, r.form));
           grid.append(s);
         }
         body.append(head, grid);
@@ -158,13 +184,21 @@
     more.addEventListener('click', async () => {
       more.disabled = true;
       more.textContent = '…';
-      page += 1;
-      const next = await ask({ type: 'examples', word: source, page });
-      add(next.items);
-      setCount();
+      const next = await ask({ type: 'examples', word: source, page: page + 1 });
+      const items = next?.items || [];
       more.textContent = "Plus d'exemples";
       more.disabled = false;
-      if (!next.more || !next.items.length) more.remove();
+      // A failed request must not advance the page or retire the button:
+      // the user should be able to simply click again.
+      if (!items.length) {
+        if (next?.error) return;
+        more.remove();
+        return;
+      }
+      page += 1;
+      add(items);
+      setCount();
+      if (!next.more) more.remove();
     });
 
     setCount();
@@ -195,7 +229,9 @@
     },
   };
 
-  const prefs = async () => ({ lang: 'en', ...(await store.get('settings', {})) });
+  const prefs = async () => ({ lang: 'en', voice: null, rate: 0.95, ...(await store.get('settings', {})) });
+
+  prefs().then((p) => { voicePref = p.voice; rate = Number(p.rate) || 0.95; });
 
   async function setLang(lang) {
     const settings = await store.get('settings', {});
@@ -249,7 +285,7 @@
     const say = el('button', 'fd-say');
     say.innerHTML = SPEAKER;
     say.title = 'Prononcer';
-    say.addEventListener('click', () => speak(data.headword, data.audio));
+    say.addEventListener('click', () => speak(data.headword, data.audio, data.headword));
     const star = el('button', 'fd-star', '☆');
     star.title = 'Enregistrer ce mot';
     savedSet().then((s) => {
