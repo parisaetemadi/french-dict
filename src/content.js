@@ -19,7 +19,9 @@
   let card;
   let settings = { instant: false, minLen: 2 };
 
-  chrome.storage.local.get('settings').then(({ settings: s }) => { if (s) settings = { ...settings, ...s }; });
+  chrome.storage.local.get('settings')
+    .then(({ settings: s }) => { if (s) settings = { ...settings, ...s }; })
+    .catch(() => {});
 
   const clear = () => { pill?.remove(); pill = null; };
   const close = () => { card?.remove(); card = null; };

@@ -174,20 +174,35 @@
     return wrap;
   }
 
-  async function prefs() {
-    const { settings = {} } = await chrome.storage.local.get('settings');
-    return { lang: 'en', ...settings };
-  }
+  // A tab left open across an extension update keeps the old content script,
+  // whose chrome.* handles are dead. Every call is guarded so that shows up as
+  // a card without a star, not as an error in the user's face.
+  const store = {
+    async get(key, fallback) {
+      try {
+        return (await chrome.storage.local.get(key))?.[key] ?? fallback;
+      } catch {
+        return fallback;
+      }
+    },
+    async set(obj) {
+      try {
+        await chrome.storage.local.set(obj);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
+
+  const prefs = async () => ({ lang: 'en', ...(await store.get('settings', {})) });
 
   async function setLang(lang) {
-    const { settings = {} } = await chrome.storage.local.get('settings');
-    await chrome.storage.local.set({ settings: { ...settings, lang } });
+    const settings = await store.get('settings', {});
+    await store.set({ settings: { ...settings, lang } });
   }
 
-  async function savedSet() {
-    const { saved = {} } = await chrome.storage.local.get('saved');
-    return saved;
-  }
+  const savedSet = () => store.get('saved', {});
 
   // "Vouliez-vous dire…" — shown whether or not the word itself turned up
   // something, because sentences can match a misspelling that no entry does.
@@ -244,7 +259,7 @@
       const saved = await savedSet();
       if (saved[data.headword]) delete saved[data.headword];
       else saved[data.headword] = { ipa: data.ipa, gloss: data.senses[0]?.senses[0]?.gloss || '', at: Date.now() };
-      await chrome.storage.local.set({ saved });
+      await store.set({ saved });
       const on = Boolean(saved[data.headword]);
       star.textContent = on ? '★' : '☆';
       star.classList.toggle('fd-on', on);
