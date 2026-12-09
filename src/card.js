@@ -13,6 +13,8 @@
 
   const MOOD_ORDER = ['Indicatif', 'Conditionnel', 'Subjonctif', 'Impératif'];
 
+  const SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9H4zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM15 1.2v2.1a8.5 8.5 0 0 1 0 17.4v2.1A10.6 10.6 0 0 0 15 1.2z"/></svg>';
+
   let audio;
   function speak(text, url) {
     if (url) {
@@ -68,17 +70,24 @@
       [...tabs.children].forEach((t) => t.classList.toggle('fd-on', t.dataset.mood === mood));
       body.textContent = '';
       for (const g of conj.groups.filter((x) => x.mood === mood)) {
-        const t = el('div', 'fd-tense');
-        t.append(el('div', 'fd-tense-name', g.tense));
+        const head = el('div', 'fd-tense');
+        head.append(el('span', null, g.tense));
+        const all = el('button', 'fd-mini');
+        all.innerHTML = SPEAKER;
+        all.title = `Écouter ${g.tense.toLowerCase()}`;
+        all.addEventListener('click', () => speak(g.rows.filter((r) => r.display).map((r) => r.display).join(', ')));
+        head.append(all);
+
         const grid = el('div', 'fd-grid');
         for (const r of g.rows) {
           if (!r.display) continue;
-          const s = el('span');
+          const s = el('span', 'fd-form');
           s.append(document.createTextNode(r.display));
+          s.title = 'Écouter';
+          s.addEventListener('click', () => speak(r.display));
           grid.append(s);
         }
-        t.append(grid);
-        body.append(t);
+        body.append(head, grid);
       }
     };
 
@@ -170,10 +179,11 @@
     if (data.ipa) head.append(el('div', 'fd-ipa', `\\${data.ipa}\\`));
     head.append(el('div', 'fd-spacer'));
 
-    const say = el('button', 'fd-btn fd-icon', '♪');
+    const say = el('button', 'fd-say');
+    say.innerHTML = SPEAKER;
     say.title = 'Prononcer';
     say.addEventListener('click', () => speak(data.headword, data.audio));
-    const star = el('button', 'fd-btn fd-icon', '☆');
+    const star = el('button', 'fd-star', '☆');
     star.title = 'Enregistrer ce mot';
     savedSet().then((s) => {
       if (s[data.headword]) { star.textContent = '★'; star.classList.add('fd-on'); }

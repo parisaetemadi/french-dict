@@ -47,7 +47,8 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "card.css"
+        "card.css",
+        "fonts/*"
       ],
       "matches": [
         "<all_urls>"

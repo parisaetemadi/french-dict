@@ -1,18 +1,30 @@
-/* The card's look: ivory paper, hairline rules, one navy accent, serif headword.
-   Everything is scoped under .fd- and set with !important-free high specificity
-   so host-page stylesheets cannot reach in. */
-.fd-card {
-  --fd-paper: #fcfbf7;
-  --fd-ink: #1b1a17;
-  --fd-muted: #857f72;
-  --fd-rule: #e6e1d6;
-  --fd-accent: #2a3f5f;
-  --fd-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
-  --fd-sans: ui-sans-serif, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+/* Parchemin: warm paper, no pure white, one brown accent.
+   - fonts are bundled, so the card looks the same offline and on any page
+   - part-of-speech labels are small caps sans, not italic serif (easier to skim)
+   - tense headings are the loudest thing in the conjugation block on purpose
+   - every rule is scoped to .fd- so a host page's stylesheet cannot reach in */
+@font-face { font-family: 'FD Garamond'; src: url('fonts/eb-garamond.woff2') format('woff2');
+  font-weight: 400 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'FD Garamond'; src: url('fonts/eb-garamond-italic.woff2') format('woff2');
+  font-weight: 400 600; font-style: italic; font-display: swap; }
+@font-face { font-family: 'FD Sans'; src: url('fonts/work-sans.woff2') format('woff2');
+  font-weight: 400 600; font-style: normal; font-display: swap; }
 
+.fd-card, .fd-page {
+  --fd-paper: #ece3d2;
+  --fd-ink: #2f2a22;
+  --fd-muted: #857a65;
+  --fd-rule: #dbcfb8;
+  --fd-accent: #7b5a2c;
+  --fd-mark: #ddcfae;
+  --fd-serif: 'FD Garamond', Garamond, Georgia, serif;
+  --fd-sans: 'FD Sans', ui-sans-serif, -apple-system, "Segoe UI", Helvetica, sans-serif;
+}
+
+.fd-card {
   position: absolute;
   z-index: 2147483646;
-  width: 372px;
+  width: 384px;
   max-height: 72vh;
   overflow: hidden auto;
   box-sizing: border-box;
@@ -20,108 +32,134 @@
   background: var(--fd-paper);
   color: var(--fd-ink);
   border: 1px solid var(--fd-rule);
-  border-radius: 2px;
-  box-shadow: 0 1px 2px rgba(27, 26, 23, .04), 0 12px 32px -8px rgba(27, 26, 23, .18);
+  border-radius: 4px;
+  box-shadow: 0 2px 4px rgba(47, 42, 34, .06), 0 16px 36px -14px rgba(47, 42, 34, .3);
   font-family: var(--fd-sans);
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.55;
   text-align: left;
   scrollbar-width: thin;
+  scrollbar-color: var(--fd-rule) transparent;
 }
 .fd-card * { box-sizing: border-box; font-family: inherit; }
 
-.fd-head { display: flex; align-items: baseline; gap: 8px; }
-.fd-word {
-  font-family: var(--fd-serif);
-  font-size: 25px;
-  line-height: 1.1;
-  letter-spacing: -.01em;
-  font-weight: 400;
-}
-.fd-ipa { font-size: 12.5px; color: var(--fd-muted); font-family: var(--fd-serif); font-style: italic; }
+.fd-head { display: flex; align-items: center; gap: 8px; }
+.fd-word { font-family: var(--fd-serif); font-size: 27px; line-height: 1.1; font-weight: 500; }
+.fd-ipa { font-family: var(--fd-serif); font-style: italic; font-size: 13.5px; color: var(--fd-muted); }
 .fd-spacer { flex: 1; }
 
-.fd-btn {
-  appearance: none;
-  background: none;
-  border: 1px solid var(--fd-rule);
-  border-radius: 2px;
-  color: var(--fd-muted);
-  cursor: pointer;
-  font-size: 11px;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  padding: 3px 7px;
-  transition: color .15s, border-color .15s;
+.fd-say {
+  flex: none;
+  width: 27px; height: 27px;
+  display: grid; place-items: center;
+  appearance: none; border: 0; border-radius: 50%; cursor: pointer;
+  background: var(--fd-accent); color: var(--fd-paper);
+  transition: transform .12s, opacity .12s;
 }
-.fd-btn:hover { color: var(--fd-accent); border-color: var(--fd-accent); }
-.fd-icon { border: 0; padding: 2px 4px; font-size: 14px; line-height: 1; }
-.fd-icon.fd-on { color: var(--fd-accent); }
+.fd-say:hover { transform: scale(1.08); }
+.fd-say:active { transform: scale(.95); }
+.fd-say svg { width: 13px; height: 13px; fill: currentColor; display: block; }
 
-.fd-note {
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--fd-muted);
-  font-style: italic;
-  font-family: var(--fd-serif);
+.fd-star {
+  flex: none;
+  appearance: none; background: none; border: 0; cursor: pointer;
+  color: var(--fd-muted); font-size: 17px; line-height: 1; padding: 0 1px;
 }
-.fd-note b { font-style: normal; font-weight: 600; color: var(--fd-ink); }
+.fd-star.fd-on { color: var(--fd-accent); }
 
-.fd-label {
-  margin: 16px 0 6px;
-  font-size: 10px;
-  letter-spacing: .13em;
-  text-transform: uppercase;
-  color: var(--fd-muted);
-  border-bottom: 1px solid var(--fd-rule);
-  padding-bottom: 4px;
-}
-.fd-pos { font-family: var(--fd-serif); font-style: italic; font-size: 12.5px; color: var(--fd-accent); margin: 12px 0 2px; }
-.fd-senses { margin: 0; padding-left: 18px; }
-.fd-senses li { margin: 2px 0; }
-.fd-ux { display: block; color: var(--fd-muted); font-family: var(--fd-serif); font-size: 12.5px; margin: 2px 0 4px; }
-.fd-ux i { color: var(--fd-ink); font-style: italic; }
-
-.fd-moods { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
-.fd-lang { display: inline-flex; border: 1px solid var(--fd-rule); border-radius: 2px; overflow: hidden; margin-right: 2px; }
+.fd-lang { display: inline-flex; border: 1px solid var(--fd-rule); border-radius: 3px; overflow: hidden; }
 .fd-langbtn {
   appearance: none; background: none; border: 0; cursor: pointer;
-  padding: 3px 7px; font-size: 10px; letter-spacing: .1em; color: var(--fd-muted);
+  padding: 3px 8px; font-size: 10px; font-weight: 500; letter-spacing: .1em; color: var(--fd-muted);
 }
 .fd-langbtn + .fd-langbtn { border-left: 1px solid var(--fd-rule); }
-.fd-langbtn.fd-on { background: var(--fd-accent); color: #fcfbf7; }
+.fd-langbtn.fd-on { background: var(--fd-accent); color: var(--fd-paper); }
 
+.fd-note { margin-top: 5px; font-size: 12.5px; color: var(--fd-muted); }
+.fd-note b { font-weight: 500; color: var(--fd-accent); }
+
+.fd-label {
+  margin: 18px 0 8px;
+  font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--fd-muted);
+  border-bottom: 1px solid var(--fd-rule);
+  padding-bottom: 5px;
+}
+.fd-pos {
+  margin: 15px 0 4px;
+  font-size: 10.5px; font-weight: 500; letter-spacing: .13em; text-transform: uppercase;
+  color: var(--fd-accent);
+}
+.fd-senses { margin: 0; padding-left: 17px; }
+.fd-senses li { margin: 3px 0; }
+.fd-ux { display: block; color: var(--fd-muted); font-family: var(--fd-serif); font-size: 13px; margin: 2px 0 4px; }
+.fd-ux i { color: var(--fd-ink); }
+
+.fd-moods { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 10px 0 2px; }
 .fd-tab {
   appearance: none; background: none; cursor: pointer;
-  border: 0; border-bottom: 1px solid transparent;
-  padding: 2px 0; margin-right: 12px;
-  font-size: 11px; letter-spacing: .07em; text-transform: uppercase;
+  border: 0; border-bottom: 1.5px solid transparent;
+  padding: 2px 0;
+  font-size: 10.5px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase;
   color: var(--fd-muted);
 }
 .fd-tab.fd-on { color: var(--fd-ink); border-bottom-color: var(--fd-accent); }
 
-.fd-tense { margin-bottom: 12px; }
-.fd-tense-name { font-family: var(--fd-serif); font-size: 12px; font-style: italic; color: var(--fd-accent); margin-bottom: 3px; }
+.fd-tense {
+  display: flex; align-items: center; gap: 9px;
+  margin: 16px 0 6px;
+  font-size: 14px; font-weight: 600; letter-spacing: .01em;
+  color: var(--fd-ink);
+}
+.fd-tense span { flex: none; }
+.fd-tense::after { content: ''; order: 1; flex: 1; height: 1px; background: var(--fd-rule); }
+.fd-mini {
+  order: 2; flex: none;
+  appearance: none; background: none; border: 0; cursor: pointer; padding: 0;
+  display: grid; place-items: center;
+  color: var(--fd-rule);
+  transition: color .15s;
+}
+.fd-mini svg { width: 12px; height: 12px; fill: currentColor; display: block; }
+.fd-tense:hover .fd-mini, .fd-mini:hover { color: var(--fd-accent); }
+
 .fd-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
-.fd-grid span { font-size: 12.5px; padding: 1px 0; }
-.fd-principal { grid-template-columns: 1fr; margin-bottom: 10px; }
+.fd-grid span { font-size: 13px; padding: 1px 0; }
+.fd-form { cursor: pointer; border-radius: 2px; transition: background .12s; }
+.fd-form:hover { background: var(--fd-mark); }
+.fd-principal { grid-template-columns: 1fr; margin: 6px 0 2px; }
 .fd-grid span em { color: var(--fd-muted); font-style: normal; }
 
 .fd-ex { margin: 0 0 9px; }
-.fd-ex .fd-fr { font-family: var(--fd-serif); font-size: 13.5px; }
-.fd-ex .fd-en { color: var(--fd-muted); font-size: 12px; }
-.fd-ex b { background: rgba(42, 63, 95, .09); font-weight: inherit; }
+.fd-ex .fd-fr { font-family: var(--fd-serif); font-size: 15px; line-height: 1.4; cursor: pointer; }
+.fd-ex .fd-en { color: var(--fd-muted); font-size: 12.5px; }
+.fd-ex b { background: var(--fd-mark); border-radius: 2px; padding: 0 2px; font-weight: inherit; }
 
-.fd-more { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.fd-btn {
+  appearance: none; background: none; cursor: pointer;
+  border: 1px solid var(--fd-rule); border-radius: 3px;
+  color: var(--fd-muted);
+  font-size: 10.5px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase;
+  padding: 4px 9px;
+  transition: color .15s, border-color .15s;
+}
+.fd-btn:hover { color: var(--fd-accent); border-color: var(--fd-accent); }
+.fd-icon { border: 0; padding: 2px 4px; font-size: 14px; }
+
+.fd-more { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
 .fd-count { font-size: 11px; color: var(--fd-muted); letter-spacing: .04em; }
-.fd-empty { color: var(--fd-muted); font-style: italic; font-family: var(--fd-serif); }
-.fd-foot { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--fd-rule); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: #a8a295; }
+.fd-empty { color: var(--fd-muted); font-family: var(--fd-serif); font-style: italic; font-size: 14px; }
+.fd-foot {
+  margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--fd-rule);
+  font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #a89d87;
+}
+
 .fd-pill {
   position: absolute; z-index: 2147483646;
-  width: 24px; height: 24px; padding: 0;
+  width: 25px; height: 25px; padding: 0;
   display: flex; align-items: center; justify-content: center;
-  background: var(--fd-paper, #fcfbf7); color: #2a3f5f;
-  border: 1px solid #e6e1d6; border-radius: 50%;
-  font: 500 12px/1 Georgia, serif; cursor: pointer;
-  box-shadow: 0 2px 8px -2px rgba(27, 26, 23, .25);
+  background: #ece3d2; color: #7b5a2c;
+  border: 1px solid #dbcfb8; border-radius: 50%;
+  font: 500 13px/1 'FD Garamond', Garamond, Georgia, serif; cursor: pointer;
+  box-shadow: 0 3px 10px -3px rgba(47, 42, 34, .4);
 }

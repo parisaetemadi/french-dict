@@ -6,7 +6,8 @@
     "build:data": "node scripts/build-data.mjs",
     "test": "node test/lookup.test.mjs",
     "test:live": "LIVE=1 node test/lookup.test.mjs",
-    "zip": "cd src && zip -qr ../french-dict.zip . && echo ../french-dict.zip"
+    "zip": "cd src && zip -qr ../french-dict.zip . && echo ../french-dict.zip",
+    "preview": "node test/make-preview.mjs"
   },
   "devDependencies": {
     "french-verbs-lefff": "^3.4.0"

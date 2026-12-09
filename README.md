@@ -10,6 +10,7 @@ you can page through. No copy-paste, no tab switch, no account, no cost.
 |---|---|
 | Definitions | French (Wiktionnaire) and English (Wiktionary), one click apart |
 | Pronunciation | IPA + the human recording from Wikimedia Commons, falling back to the browser's French voice |
+| Hear any form | click a conjugated form to hear it, or the speaker on a tense to hear all six |
 | Conjugation | all 16 tenses, simple and compound, reflexives and agreement included — offline |
 | Examples | bilingual sentences from Tatoeba, "plus d'exemples" pages through the rest |
 | Saved words | star a word, export the list as CSV for Anki |
@@ -31,6 +32,9 @@ Then select any French word. A small `é` appears; click it. Turn on
 responses in `test/fixtures/`, checking 64 specific facts (is `aller` conjugated
 with *être*, does `pomme` stop claiming to be a verb form, do examples come back
 translated). `npm run test:live` runs the same checks against the live APIs.
+
+`npm run preview -- <word>` then opening `test/preview.html` renders the card
+from fixtures, with no network and no Chrome — the way to work on the design.
 
 ## Where the data comes from
 

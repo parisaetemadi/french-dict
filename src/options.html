@@ -3,19 +3,22 @@
 <head>
 <meta charset="utf-8">
 <title>Littré — réglages</title>
+<link rel="stylesheet" href="card.css">
 <style>
-  body { margin: 0; padding: 48px; background: #fcfbf7; color: #1b1a17;
-         font: 14px/1.6 ui-sans-serif, -apple-system, "Segoe UI", Helvetica, sans-serif; }
+  body { margin: 0; padding: 56px 24px; background: var(--fd-paper); color: var(--fd-ink);
+         font: 14px/1.6 var(--fd-sans); }
   main { max-width: 440px; margin: 0 auto; }
-  h1 { font: 400 28px/1.2 Georgia, "Times New Roman", serif; margin: 0 0 4px; }
-  p.sub { color: #857f72; font: italic 14px/1.5 Georgia, serif; margin: 0 0 28px; }
-  label { display: flex; gap: 10px; align-items: flex-start; padding: 14px 0; border-top: 1px solid #e6e1d6; }
+  h1 { font: 500 30px/1.2 var(--fd-serif); margin: 0 0 2px; }
+  p.sub { color: var(--fd-muted); font: italic 14px/1.5 var(--fd-serif); margin: 0 0 28px; }
+  label { display: flex; gap: 12px; align-items: flex-start; padding: 15px 0; border-top: 1px solid var(--fd-rule); }
   label span { flex: 1; }
-  small { display: block; color: #857f72; }
+  small { display: block; color: var(--fd-muted); }
+  input[type=number], select { width: auto; font: inherit; background: #f1e9da;
+    border: 1px solid var(--fd-rule); border-radius: 3px; padding: 3px 6px; color: inherit; }
   input[type=number] { width: 54px; }
 </style>
 </head>
-<body>
+<body class="fd-page">
 <main>
   <h1>Littré</h1>
   <p class="sub">Dictionnaire français — réglages</p>

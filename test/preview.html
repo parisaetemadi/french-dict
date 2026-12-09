@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Aperçu</title>
+<link rel="stylesheet" href="../src/card.css">
+<style>body{margin:0;padding:28px;background:#4a4a4c}.fd-card{position:static;max-height:none}</style>
+</head><body>
+<script>
+  // Minimal stand-ins for the extension APIs the card touches.
+  window.chrome = {
+    runtime: { sendMessage: (m, cb) => cb({ items: [], more: false }) },
+    storage: { local: { get: async () => ({ settings: { lang: 'fr' }, saved: {} }), set: async () => {} } },
+  };
+</script>
+<script src="preview.data.js"></script>
+<script src="../src/card.js"></script>
+<script>document.body.append(window.FD.render(window.PREVIEW));</script>
+</body></html>
