@@ -170,7 +170,20 @@
     const card = el('div', 'fd-card');
     if (data.error || (!data.senses?.length && !data.frenchSenses?.length && !data.conjugation)) {
       card.append(el('div', 'fd-word', data.headword || '—'));
-      card.append(el('div', 'fd-note', 'Rien trouvé pour ce mot.'));
+      const list = data.suggestions || [];
+      if (!list.length) {
+        card.append(el('div', 'fd-note', 'Rien trouvé pour ce mot.'));
+        return card;
+      }
+      card.append(el('div', 'fd-note', 'Vouliez-vous dire :'));
+      const row = el('div', 'fd-guesses');
+      for (const g of list) {
+        const b = el('button', 'fd-guess', g);
+        b.addEventListener('click', () => card.dispatchEvent(
+          new CustomEvent('fd-word', { detail: g, bubbles: true })));
+        row.append(b);
+      }
+      card.append(row);
       return card;
     }
 

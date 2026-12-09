@@ -32,6 +32,7 @@
     const data = await window.FD.ask({ type: 'lookup', word });
     if (card !== loading) return;
     const next = window.FD.render({ examples: { items: [], more: false, total: 0 }, senses: [], ...data });
+    next.addEventListener('fd-word', (e) => open(e.detail, rect));
     document.body.append(next);
     place(next, rect);
     loading.remove();

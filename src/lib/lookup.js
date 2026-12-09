@@ -6,6 +6,7 @@
 //   looked up again on another page
 import { lemmaOf, tableOf } from './conjugation.js';
 import { senses, french, examples, audioUrl } from './sources.js';
+import { suggest } from './spell.js';
 
 const settle = (p, fallback) => p.catch(() => fallback);
 
@@ -49,8 +50,12 @@ export async function lookup(raw) {
   // announce it as a verb form when the word has a life of its own.
   const standsAlone = sense.entries.some((e) => NON_VERB.test(e.pos));
 
+  const found = allSenses.length || allFrench.length || conj;
+  const suggestions = found ? [] : await settle(suggest(word), []);
+
   const result = {
     headword,
+    suggestions,
     lemmas: lemmas || [],
     isInflection: Boolean(verb && verb !== word && !standsAlone),
     ipa: p.ipa || sense.ipa,

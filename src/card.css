@@ -154,6 +154,15 @@
   font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #a89d87;
 }
 
+.fd-guesses { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.fd-guess {
+  appearance: none; cursor: pointer;
+  background: none; border: 1px solid var(--fd-rule); border-radius: 3px;
+  padding: 4px 10px;
+  font-family: var(--fd-serif); font-size: 15px; color: var(--fd-ink);
+}
+.fd-guess:hover { border-color: var(--fd-accent); color: var(--fd-accent); }
+
 .fd-pill {
   position: absolute; z-index: 2147483646;
   width: 25px; height: 25px; padding: 0;

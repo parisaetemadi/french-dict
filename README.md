@@ -14,6 +14,7 @@ you can page through. No copy-paste, no tab switch, no account, no cost.
 | Conjugation | all 16 tenses, simple and compound, reflexives and agreement included — offline |
 | Examples | bilingual sentences from Tatoeba, "plus d'exemples" pages through the rest |
 | Saved words | star a word, export the list as CSV for Anki |
+| Spelling | a typo gets "Vouliez-vous dire…" — offline, from a 336k-word list, and it knows the French traps (missing accents, doubled consonants, swapped letters) |
 
 An inflected form resolves to its infinitive first, so selecting *mangeais*
 gives you `manger` with the grammar spelled out.
@@ -44,5 +45,6 @@ from fixtures, with no network and no Chrome — the way to work on the design.
 | en.wiktionary.org | English definitions, usage examples | CC BY-SA |
 | tatoeba.org | bilingual example sentences | CC BY |
 | [french-verbs-lefff](https://github.com/RosaeNLP/rosaenlp) | 7 826 verbs' simple tenses, bundled offline | Apache-2.0 |
+| [an-array-of-french-words](https://github.com/words/an-array-of-french-words) | 336 k words for spelling suggestions, bundled offline | MIT |
 
 Nothing is sent anywhere else, and no key is needed.

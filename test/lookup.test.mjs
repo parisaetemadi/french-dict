@@ -80,6 +80,16 @@ const CASES = [
     ['sense: hello', has(glosses(d), 'hello')],
     ['examples', d.examples.items.length >= 3],
   ]],
+  ['gratuitt', (d) => [
+    ['nothing found', !d.senses.length && !d.frenchSenses.length && !d.conjugation],
+    ['suggests the word meant', d.suggestions[0] === 'gratuit'],
+  ]],
+  ['pome', (d) => [
+    ['doubled letter caught', d.suggestions.includes('pomme')],
+  ]],
+  ['francais', (d) => [
+    ['missing accent caught', d.suggestions[0] === 'français'],
+  ]],
   ['souvenir', (d) => [
     ['noun and verb', posList(d).some((p) => p.startsWith('Noun')) && posList(d).some((p) => p.startsWith('Verb'))],
     ['sense: memory', has(glosses(d), 'memor')],

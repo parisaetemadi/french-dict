@@ -21,7 +21,9 @@ async function run(word) {
   const data = await window.FD.ask({ type: 'lookup', word });
   if (last !== word) return;
   out.textContent = '';
-  out.append(window.FD.render({ examples: { items: [], more: false, total: 0 }, senses: [], ...data }));
+  const entry = window.FD.render({ examples: { items: [], more: false, total: 0 }, senses: [], ...data });
+  entry.addEventListener('fd-word', (e) => { q.value = e.detail; run(e.detail); });
+  out.append(entry);
   drawSaved();
 }
 
