@@ -111,12 +111,13 @@
     const add = (items) => {
       for (const x of items) {
         const p = el('div', 'fd-ex');
+        p.title = 'Écouter';
         const fr = el('div', 'fd-fr');
         fr.append(highlight(x.fr, data.headword));
-        const en = el('div', 'fd-en', x.en);
-        fr.addEventListener('click', () => speak(x.fr));
-        fr.style.cursor = 'pointer';
-        p.append(fr, en);
+        const icon = el('span', 'fd-exsay');
+        icon.innerHTML = SPEAKER;
+        p.append(fr, icon);
+        p.addEventListener('click', () => speak(x.fr));
         list.append(p);
       }
     };

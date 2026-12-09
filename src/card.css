@@ -131,10 +131,18 @@
 .fd-principal { grid-template-columns: 1fr; margin: 6px 0 2px; }
 .fd-grid span em { color: var(--fd-muted); font-style: normal; }
 
-.fd-ex { margin: 0 0 9px; }
-.fd-ex .fd-fr { font-family: var(--fd-serif); font-size: 15px; line-height: 1.4; cursor: pointer; }
-.fd-ex .fd-en { color: var(--fd-muted); font-size: 12.5px; }
+.fd-ex {
+  display: flex; align-items: baseline; gap: 8px;
+  margin: 0 -6px; padding: 5px 6px;
+  border-radius: 3px; cursor: pointer;
+  transition: background .12s;
+}
+.fd-ex:hover { background: rgba(123, 90, 44, .07); }
+.fd-ex .fd-fr { flex: 1; font-family: var(--fd-serif); font-size: 15.5px; line-height: 1.45; }
 .fd-ex b { background: var(--fd-mark); border-radius: 2px; padding: 0 2px; font-weight: inherit; }
+.fd-exsay { flex: none; display: grid; place-items: center; color: transparent; transition: color .12s; }
+.fd-exsay svg { width: 11px; height: 11px; fill: currentColor; display: block; }
+.fd-ex:hover .fd-exsay { color: var(--fd-accent); }
 
 .fd-btn {
   appearance: none; background: none; cursor: pointer;

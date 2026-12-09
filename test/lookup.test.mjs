@@ -27,16 +27,17 @@ const CASES = [
     ['impératif', tense(d, 'Impératif', 'Présent').rows[1].display === 'mange'],
     ['participe passé', d.conjugation?.forms['Participe passé'] === 'mangé'],
     ['examples', d.examples.items.length >= 5],
-    ['examples translated', d.examples.items.every((x) => x.en)],
-    ['examples are sentences', d.examples.items.filter((x) => x.fr.split(' ').length >= 5).length >= 8],
+    ['examples are real sentences', d.examples.items.every((x) => x.fr.split(' ').length >= 4)],
+    ['examples get longer', d.examples.items.every((x, i, a) => i === 0
+      || a[i - 1].fr.split(' ').length <= x.fr.split(' ').length)],
   ]],
   ['mangeais', (d) => [
     ['lemma found', d.lemmas.includes('manger')],
     ['flagged as a form', d.isInflection === true],
     ['ipa', d.ipa === 'mɑ̃.ʒɛ'],
-    ['grammar explained', has(glosses(d), 'imperfect')],
+    ['grammar line dropped', !has(glosses(d), 'imperfect indicative of')],
     ['infinitive senses too', has(glosses(d), 'to eat')],
-    ['french grammar line', has(frGlosses(d), 'imparfait')],
+    ['french grammar line dropped', !has(frGlosses(d), 'personne du singulier')],
     ['conjugation of the infinitive', d.conjugation?.lemma === 'manger'],
   ]],
   ['pomme', (d) => [
@@ -46,6 +47,7 @@ const CASES = [
     ['french sense', has(frGlosses(d), 'fruit du pommier')],
     ['not called a verb form', d.isInflection === false],
     ['examples about apples', d.examples.items.some((x) => /pomme/i.test(x.fr))],
+    ['no translations carried', d.examples.items.every((x) => !('en' in x))],
   ]],
   ['aller', (d) => [
     ['aux être', d.conjugation?.aux === 'être'],

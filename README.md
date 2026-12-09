@@ -12,7 +12,7 @@ you can page through. No copy-paste, no tab switch, no account, no cost.
 | Pronunciation | IPA + the human recording from Wikimedia Commons, falling back to the browser's French voice |
 | Hear any form | click a conjugated form to hear it, or the speaker on a tense to hear all six |
 | Conjugation | all 16 tenses, simple and compound, reflexives and agreement included — offline |
-| Examples | bilingual sentences from Tatoeba, "plus d'exemples" pages through the rest |
+| Examples | French sentences from Tatoeba, no translation, each batch ordered from plain to involved; click one to hear it |
 | Saved words | star a word, export the list as CSV for Anki |
 | Spelling | a typo gets "Vouliez-vous dire…" — offline, from a 336k-word list, and it knows the French traps (missing accents, doubled consonants, swapped letters) |
 

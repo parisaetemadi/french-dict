@@ -1,7 +1,8 @@
 // Network layer. Three free, key-less sources, each asked for one thing:
 // - fr.wiktionary wikitext  → IPA + human-recorded audio file name
 // - en.wiktionary wikitext  → English senses by part of speech + curated examples
-// - tatoeba                 → paged real-world sentences with English translations
+// - tatoeba                 → paged real-world French sentences, no translation:
+//                             reading them unaided is the point
 // Everything is fetched from the service worker, so host_permissions cover CORS.
 import { frSection, entries, pronunciation, ipaFromEnglish, frEntries } from './wikitext.js';
 
@@ -44,23 +45,19 @@ const PER_PAGE = 10;
 
 // Tatoeba pages server-side; `page` is 1-based and `more` says whether to keep going.
 export async function examples(word, page = 1) {
-  const url = `https://tatoeba.org/en/api_v0/search?from=fra&to=eng&sort=relevance&word_count_min=5`
+  const url = `https://tatoeba.org/en/api_v0/search?from=fra&sort=relevance&word_count_min=8`
     + `&query=${encodeURIComponent(word)}&page=${page}`;
   const r = await fetch(url);
   if (!r.ok) return { items: [], more: false, total: 0 };
   const d = await r.json();
   const total = d?.paging?.Sentences?.count ?? 0;
-  const needle = word.toLowerCase();
-  // Tatoeba matches loosely, so a search for a conjugated form returns a lot of
-  // one-word imperatives. Prefer sentences that really contain the form and
-  // that are long enough to show how it is used.
-  const items = (d.results || []).map((s) => {
-    const en = (s.translations || []).flat().find((t) => t.lang === 'eng');
-    return { fr: s.text, en: en?.text || null };
-  }).filter((x) => x.en).map((x) => {
-    const words = x.fr.split(/\s+/).length;
-    const exact = new RegExp(`\\b${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(x.fr);
-    return { ...x, _s: (exact ? 2 : 0) + (words >= 5 && words <= 25 ? 1 : 0) };
-  }).sort((a, b) => b._s - a._s).map(({ _s, ...x }) => x);
+  // Tatoeba matches loosely and returns a lot of three-word imperatives.
+  // Keep real sentences, and order each batch from plain to involved so
+  // reading down the list gets harder rather than jumping about.
+  const items = (d.results || [])
+    .map((s) => ({ fr: s.text, words: s.text.trim().split(/\s+/).length }))
+    .filter((x) => x.words >= 5)
+    .sort((a, b) => a.words - b.words || a.fr.length - b.fr.length)
+    .map(({ fr }) => ({ fr }));
   return { items, more: page * PER_PAGE < total, total };
 }

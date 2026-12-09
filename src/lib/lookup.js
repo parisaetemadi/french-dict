@@ -18,6 +18,23 @@ const REMEMBER = 60;
 
 const NON_VERB = /^(Noun|Adjective|Adverb|Pronoun|Preposition|Conjunction|Interjection|Determiner|Numeral|Article|Proper noun)/;
 
+// "Deuxième personne du pluriel de l'indicatif présent du verbe améliorer" says
+// nothing the "forme de améliorer" line and the conjugation table do not. These
+// grammar-only senses are dropped for an inflected form.
+const GRAMMAR_ONLY = [
+  /^(premi|deuxi|troisi)[èe][rm]e personne/i,
+  /^(participe|f[ée]minin|masculin|pluriel|singulier)\b/i,
+  /^(first|second|third)-person\b/i,
+  /^(present|past|plural|feminine|masculine|singular)\b.*\bof\b/i,
+  /\binflection of\b/i,
+];
+
+const isGrammar = (gloss) => GRAMMAR_ONLY.some((re) => re.test(gloss));
+
+const withoutGrammar = (entries) => entries
+  .map((e) => ({ ...e, senses: e.senses.filter((x) => !isGrammar(x.gloss)) }))
+  .filter((e) => e.senses.length);
+
 // Words that carry no entry of their own worth showing when something follows.
 const LEADING = new Set(['le', 'la', 'les', "l'", 'un', 'une', 'des', 'du', 'de', "d'",
   'au', 'aux', 'à', 'ce', 'cet', 'cette', 'ces', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes',
@@ -92,6 +109,11 @@ async function entryFor(word, allowSuggestions) {
   // `pomme` is a noun that happens to also be a form of `pommer`: don't
   // announce it as a verb form when the word has a life of its own.
   const standsAlone = sense.entries.some((e) => NON_VERB.test(e.pos));
+
+  if (verb && verb !== word) {
+    allSenses = withoutGrammar(allSenses);
+    allFrench = withoutGrammar(allFrench);
+  }
 
   const found = Boolean(allSenses.length || allFrench.length || conj);
   const suggestions = found || !allowSuggestions ? [] : await settle(suggest(word), []);
