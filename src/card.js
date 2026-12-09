@@ -36,7 +36,7 @@
   // The service worker sleeps and is woken per message. If it fails to wake,
   // or dies mid-reply, the callback runs with no answer and Chrome records an
   // unchecked lastError; reading it and resolving keeps the card from hanging.
-  const ask = (msg) => new Promise((res) => {
+  const send = (msg) => new Promise((res) => {
     try {
       chrome.runtime.sendMessage(msg, (reply) => {
         const failed = chrome.runtime.lastError;
@@ -46,6 +46,15 @@
       res({ error: 'no-response' });
     }
   });
+
+  // First use after the worker has been idle can land while it is still
+  // starting, which answers nothing; one retry covers that.
+  const ask = async (msg) => {
+    const first = await send(msg);
+    if (first?.error !== 'no-response') return first;
+    await new Promise((r) => setTimeout(r, 400));
+    return send(msg);
+  };
 
   function highlight(sentence, word) {
     const frag = document.createDocumentFragment();
