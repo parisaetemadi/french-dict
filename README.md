@@ -36,6 +36,13 @@ responses in `test/fixtures/`, checking 64 specific facts (is `aller` conjugated
 with *être*, does `pomme` stop claiming to be a verb form, do examples come back
 translated). `npm run test:live` runs the same checks against the live APIs.
 
+`npm run test:e2e` loads the real extension in Chromium and checks what a user
+actually gets: the pill appears on a selection, the card settles rather than
+sitting on "…", the bundled fonts load from the extension and not the page,
+every mood and all sixteen tenses are there, "plus d'exemples" appends, and a
+typo is offered a correction. Wiktionary rate-limits shared addresses, so the
+checks that need definitions are retried once and then reported as skipped.
+
 `npm run preview -- <word>` then opening `test/preview.html` renders the card
 from fixtures, with no network and no Chrome — the way to work on the design.
 

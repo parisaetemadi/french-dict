@@ -106,7 +106,6 @@
     const wrap = el('div');
     wrap.append(el('div', 'fd-label', 'Exemples'));
     const list = el('div');
-    let page = 1;
 
     const add = (items) => {
       for (const x of items) {
@@ -122,6 +121,8 @@
       }
     };
 
+    let page = data.examples.page || 1;
+    const source = data.examples.word || data.headword;
     add(data.examples.items);
     if (!data.examples.items.length) list.append(el('div', 'fd-empty', 'Aucun exemple trouvé.'));
 
@@ -137,7 +138,7 @@
       more.disabled = true;
       more.textContent = '…';
       page += 1;
-      const next = await ask({ type: 'examples', word: data.headword, page });
+      const next = await ask({ type: 'examples', word: source, page });
       add(next.items);
       setCount();
       more.textContent = "Plus d'exemples";
@@ -167,24 +168,36 @@
     return saved;
   }
 
+  // "Vouliez-vous dire…" — shown whether or not the word itself turned up
+  // something, because sentences can match a misspelling that no entry does.
+  function guesses(card, list) {
+    const wrap = el('div');
+    wrap.append(el('div', 'fd-note', 'Vouliez-vous dire :'));
+    const row = el('div', 'fd-guesses');
+    for (const g of list) {
+      const b = el('button', 'fd-guess', g);
+      b.addEventListener('click', () => card.dispatchEvent(
+        new CustomEvent('fd-word', { detail: g, bubbles: true })));
+      row.append(b);
+    }
+    wrap.append(row);
+    return wrap;
+  }
+
   function render(data) {
     const card = el('div', 'fd-card');
-    if (data.error || (!data.senses?.length && !data.frenchSenses?.length && !data.conjugation)) {
+    const empty = !data.senses?.length && !data.frenchSenses?.length
+      && !data.conjugation && !data.examples?.items?.length;
+    if (data.error || empty) {
       card.append(el('div', 'fd-word', data.asked || data.headword || '—'));
       const list = data.suggestions || [];
       if (!list.length) {
-        card.append(el('div', 'fd-note', 'Rien trouvé pour ce mot.'));
+        card.append(el('div', 'fd-note', data.error === 'timeout'
+          ? 'Pas de réponse — vérifiez la connexion.'
+          : 'Rien trouvé pour ce mot.'));
         return card;
       }
-      card.append(el('div', 'fd-note', 'Vouliez-vous dire :'));
-      const row = el('div', 'fd-guesses');
-      for (const g of list) {
-        const b = el('button', 'fd-guess', g);
-        b.addEventListener('click', () => card.dispatchEvent(
-          new CustomEvent('fd-word', { detail: g, bubbles: true })));
-        row.append(b);
-      }
-      card.append(row);
+      card.append(guesses(card, list));
       return card;
     }
 
@@ -260,8 +273,11 @@
       card.append(note);
     }
 
+    if (data.suggestions?.length) card.append(guesses(card, data.suggestions));
+
     card.append(sensesBox);
-    prefs().then(({ lang }) => drawSenses(data.frenchSenses?.length || data.senses?.length ? lang : 'en'));
+    drawSenses(data.senses?.length ? 'en' : 'fr');
+    prefs().then(({ lang }) => drawSenses(lang));
 
     if (data.conjugation) card.append(conjugationBlock(data.conjugation));
     card.append(examplesBlock(data));

@@ -1,0 +1,171 @@
+// Loads the real extension in Chromium and checks what a user actually gets.
+// Catches what the offline harness cannot: a resource that 404s only once the
+// extension is installed, a card that never stops loading, a dead button.
+// Run: npm run test:e2e   (add a word to test just that one)
+import pw from 'playwright';
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const EXT = new URL('../src', import.meta.url).pathname.replace(/\/$/, '');
+const WORDS = process.argv.slice(2).length ? process.argv.slice(2)
+  : ['Recommandé', 'pomme', 'mangeais', 'le mot', 'francais'];
+
+const page_dir = mkdtempSync(join(tmpdir(), 'fd-page-'));
+mkdirSync(page_dir, { recursive: true });
+
+const ctx = await pw.chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'fd-')), {
+  headless: false,
+  args: ['--headless=new', '--no-sandbox', '--ignore-certificate-errors',
+    `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`,
+    process.env.HTTPS_PROXY ? `--proxy-server=${process.env.HTTPS_PROXY}` : ''].filter(Boolean),
+});
+
+const checks = [];
+const skipped = [];
+const check = (name, ok, detail = '') => checks.push([name, ok, detail]);
+
+const page = await ctx.newPage();
+
+// Wiktionary rate-limits shared IPs. When it is refusing us, the checks that
+// need definitions are reported as skipped rather than failed, so a real
+// regression is never hidden behind a 429.
+await page.goto('about:blank');
+const wikiUp = await page.evaluate(async () => {
+  try {
+    const r = await fetch('https://fr.wiktionary.org/w/api.php?action=query&format=json'
+      + '&formatversion=2&prop=revisions&rvprop=content&rvslots=main&origin=*&titles=pomme');
+    if (!r.ok) return false;
+    const c = (await r.json())?.query?.pages?.[0]?.revisions?.[0]?.slots?.main?.content;
+    return Boolean(c && c.length > 500);
+  } catch { return false; }
+});
+const needsSources = (name, ok, detail) => (wikiUp ? check(name, ok, detail) : skipped.push(name));
+const retries = [];
+const failedRequests = [];
+const pageErrors = [];
+page.on('requestfailed', (r) => failedRequests.push(`${r.url()} :: ${r.failure()?.errorText}`));
+page.on('pageerror', (e) => pageErrors.push(e.message));
+page.on('console', (m) => { if (m.type() === 'error') pageErrors.push(m.text()); });
+
+for (const word of WORDS) {
+  const file = join(page_dir, 'index.html');
+  writeFileSync(file, `<!doctype html><meta charset=utf-8><body style="font:17px Georgia;padding:40px">
+    <p>Voici <span id=w>${word}</span> dans une phrase.</p></body>`);
+  await page.goto(`file://${file}`);
+
+  await page.evaluate(() => {
+    const r = document.createRange();
+    r.selectNodeContents(document.getElementById('w'));
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+
+  const gotPill = await page.waitForSelector('.fd-pill', { timeout: 5000 }).then(() => true, () => false);
+  check(`${word}: pill appears`, gotPill);
+  if (!gotPill) continue;
+
+  await page.click('.fd-pill');
+  const t0 = Date.now();
+  const settled = await page.waitForFunction(() => {
+    const c = document.querySelector('.fd-card');
+    return c && c.textContent.trim() !== '…';
+  }, null, { timeout: 30000 }).then(() => true, () => false);
+  check(`${word}: card settles`, settled, settled ? `${Date.now() - t0}ms` : 'still loading after 30s');
+  if (!settled) continue;
+
+  const state = await page.evaluate(() => {
+    const c = document.querySelector('.fd-card');
+    const text = (s) => [...c.querySelectorAll(s)].map((n) => n.textContent.trim());
+    return {
+      word: c.querySelector('.fd-word')?.textContent,
+      asked: c.querySelector('.fd-asked')?.textContent || null,
+      senses: text('.fd-senses li').length,
+      tenses: text('.fd-tense').length,
+      examples: text('.fd-ex').length,
+      guesses: text('.fd-guess'),
+      english: text('.fd-en').length,
+      hasMore: Boolean([...c.querySelectorAll('.fd-btn')].some((b) => /exemples/i.test(b.textContent))),
+    };
+  });
+
+  if (word === 'francais') {
+    check(`${word}: offers français`, state.guesses.includes('français'), state.guesses.join(', '));
+  } else if (word === 'le mot') {
+    needsSources(`${word}: resolves to mot`, state.word === 'mot', `got ${state.word}`);
+    needsSources(`${word}: shows what was asked`, /le mot/.test(state.asked || ''), state.asked || 'none');
+  } else {
+    if (state.senses === 0) retries.push(word);
+    else needsSources(`${word}: has definitions`, true, `${state.senses} senses`);
+    check(`${word}: has examples`, state.examples > 0, `${state.examples} examples`);
+    check(`${word}: no English in examples`, state.english === 0);
+    if (word === 'mangeais' || word === 'Recommandé') {
+      // every mood, not just the one on screen
+      const total = await page.evaluate(async () => {
+        const c = document.querySelector('.fd-card');
+        const tabs = [...c.querySelectorAll('.fd-tab')];
+        let n = 0;
+        for (const t of tabs) { t.click(); n += c.querySelectorAll('.fd-tense').length; }
+        return { n, moods: tabs.length };
+      });
+      check(`${word}: four moods`, total.moods === 4, `${total.moods} moods`);
+      check(`${word}: sixteen tenses`, total.n === 16, `${total.n} tenses`);
+    }
+  }
+
+  // The fonts must come from the extension, not the page.
+  const fonts = await page.evaluate(() => [...document.fonts].map((f) => `${f.family}:${f.status}`));
+  check(`${word}: no font errors`, !fonts.some((f) => f.endsWith('error')), fonts.join(' '));
+
+  if (state.hasMore) {
+    const before = await page.$$eval('.fd-ex', (n) => n.length);
+    await page.click('.fd-more .fd-btn');
+    await page.waitForTimeout(4000);
+    const after = await page.$$eval('.fd-ex', (n) => n.length);
+    check(`${word}: more examples appends`, after > before, `${before} → ${after}`);
+  }
+
+  await page.keyboard.press('Escape');
+}
+
+// A definition that did not arrive is retried once, slowly: Wiktionary rate-
+// limits shared addresses, and a flaky check that fails the suite is worse
+// than a slow one.
+for (const word of retries) {
+  await page.waitForTimeout(8000);
+  const file = join(page_dir, 'index.html');
+  writeFileSync(file, `<!doctype html><meta charset=utf-8><body><p><span id=w>${word}</span></p></body>`);
+  await page.goto(`file://${file}`);
+  await page.evaluate(() => {
+    const r = document.createRange();
+    r.selectNodeContents(document.getElementById('w'));
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await page.waitForSelector('.fd-pill', { timeout: 5000 }).catch(() => {});
+  await page.click('.fd-pill').catch(() => {});
+  await page.waitForFunction(() => {
+    const c = document.querySelector('.fd-card');
+    return c && c.textContent.trim() !== '…';
+  }, null, { timeout: 30000 }).catch(() => {});
+  const n = await page.$$eval('.fd-senses li', (x) => x.length).catch(() => 0);
+  needsSources(`${word}: has definitions (retry)`, n > 0, `${n} senses`);
+}
+
+check('no failed requests', failedRequests.length === 0, failedRequests.slice(0, 3).join(' | '));
+check('no page errors', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));
+
+await ctx.close();
+
+if (!wikiUp) {
+  console.log('! Wiktionary is rate-limiting this machine — '
+    + `${skipped.length} definition checks skipped (${skipped.join(', ')})\n`);
+}
+
+let bad = 0;
+for (const [name, ok, detail] of checks) {
+  if (!ok) bad += 1;
+  console.log(`${ok ? '✓' : '✗'} ${name}${detail ? `   ${detail}` : ''}`);
+}
+console.log(`\n${checks.length - bad} passed, ${bad} failed`);
+process.exit(bad ? 1 : 0);

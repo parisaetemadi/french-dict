@@ -3,6 +3,18 @@
 // - "open on selection" can be turned on in options for no-click lookups
 // - the card closes on outside click, Escape, or scroll away
 (() => {
+  // A relative url() in an injected stylesheet is resolved against the page,
+  // so the bundled fonts have to be declared with absolute extension URLs.
+  const faces = document.createElement('style');
+  faces.textContent = [
+    ['FD Garamond', 'eb-garamond.woff2', 'normal'],
+    ['FD Garamond', 'eb-garamond-italic.woff2', 'italic'],
+    ['FD Sans', 'work-sans.woff2', 'normal'],
+  ].map(([family, file, style]) => `@font-face{font-family:'${family}';`
+    + `src:url('${chrome.runtime.getURL(`fonts/${file}`)}') format('woff2');`
+    + `font-weight:400 600;font-style:${style};font-display:swap}`).join('');
+  (document.head || document.documentElement).append(faces);
+
   let pill;
   let card;
   let settings = { instant: false, minLen: 2 };
@@ -29,7 +41,10 @@
     place(loading, rect);
     card = loading;
 
-    const data = await window.FD.ask({ type: 'lookup', word });
+    const data = await Promise.race([
+      window.FD.ask({ type: 'lookup', word }),
+      new Promise((res) => setTimeout(() => res({ error: 'timeout' }), 20000)),
+    ]);
     if (card !== loading) return;
     const next = window.FD.render({ examples: { items: [], more: false, total: 0 }, senses: [], ...data });
     next.addEventListener('fd-word', (e) => open(e.detail, rect));

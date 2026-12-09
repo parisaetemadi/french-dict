@@ -16,7 +16,10 @@ const settle = (p, fallback) => p.catch(() => fallback);
 const recent = new Map();
 const REMEMBER = 60;
 
-const NON_VERB = /^(Noun|Adjective|Adverb|Pronoun|Preposition|Conjunction|Interjection|Determiner|Numeral|Article|Proper noun)/;
+// A French part of speech that is not a verb form; read off fr.wiktionary.
+const NON_VERB_FR = new Set(['Nom', 'Nom propre', 'Adjectif', 'Adverbe', 'Pronom',
+  'Préposition', 'Conjonction', 'Interjection', 'Article', 'Déterminant',
+  'Numéral', 'Particule']);
 
 // "Deuxième personne du pluriel de l'indicatif présent du verbe améliorer" says
 // nothing the "forme de améliorer" line and the conjugation table do not. These
@@ -86,29 +89,44 @@ async function entryFor(word, allowSuggestions) {
   const headword = word;
   const verb = lemmas?.[0] || null;
 
-  const [sense, p, ex, conj] = await Promise.all([
-    settle(senses(word), { entries: [], ipa: null }),
+  // Step one: the French page (definitions + pronunciation), the sentences and
+  // the offline conjugation. Wiktionary pages are queued, so asking for fewer
+  // of them is what keeps a lookup quick and off the rate limiter.
+  const [p, ex, conj] = await Promise.all([
     settle(french(word), { ipa: null, audio: null, entries: [] }),
     settle(examples(word, 1), { items: [], more: false, total: 0 }),
     verb ? settle(tableOf(verb), null) : null,
   ]);
 
-  // An inflected form's own page only says "imperfect of manger", so the
-  // infinitive's senses are appended under their own heading.
-  let allSenses = sense.entries;
+  // `pomme` is a noun that happens to also be a form of `pommer`: a word with
+  // a life of its own is not announced, or padded out, as a verb form.
+  const standsAlone = p.entries.some((e) => NON_VERB_FR.has(e.pos));
+  const inflection = Boolean(verb && verb !== word && !standsAlone);
+
+  // Step two: the English page. For an inflected form its own page only says
+  // "imperfect of manger", so the infinitive's two pages are fetched instead.
+  let sense = { entries: [], ipa: null };
   let allFrench = p.entries;
-  if (verb && verb !== word) {
+  if (inflection) {
     const [lemmaEn, lemmaFr] = await Promise.all([
-      settle(senses(verb), { entries: [] }),
+      settle(senses(verb), { entries: [], ipa: null }),
       settle(french(verb), { entries: [] }),
     ]);
-    allSenses = [...sense.entries, ...lemmaEn.entries.map((e) => ({ ...e, pos: `${e.pos} — ${verb}` }))];
+    sense = { entries: lemmaEn.entries.map((e) => ({ ...e, pos: `${e.pos} — ${verb}` })), ipa: lemmaEn.ipa };
     allFrench = [...p.entries, ...lemmaFr.entries.map((e) => ({ ...e, pos: `${e.pos} — ${verb}` }))];
+  } else {
+    sense = await settle(senses(word), { entries: [], ipa: null });
   }
 
-  // `pomme` is a noun that happens to also be a form of `pommer`: don't
-  // announce it as a verb form when the word has a life of its own.
-  const standsAlone = sense.entries.some((e) => NON_VERB.test(e.pos));
+  let allSenses = sense.entries;
+
+  // Tatoeba stems its search, but a rare form can still return nothing worth
+  // showing; the infinitive always has sentences.
+  let exs = { ...ex, word };
+  if (!exs.items.length && verb && verb !== word) {
+    const fromLemma = await settle(examples(verb, 1), null);
+    if (fromLemma?.items.length) exs = { ...fromLemma, word: verb };
+  }
 
   if (verb && verb !== word) {
     allSenses = withoutGrammar(allSenses);
@@ -123,13 +141,13 @@ async function entryFor(word, allowSuggestions) {
     found,
     suggestions,
     lemmas: lemmas || [],
-    isInflection: Boolean(verb && verb !== word && !standsAlone),
+    isInflection: inflection,
     ipa: p.ipa || sense.ipa,
     audio: audioUrl(p.audio),
     senses: allSenses,
     frenchSenses: allFrench,
     conjugation: conj,
-    examples: ex,
+    examples: exs,
   };
 
   // Only successful entries are worth remembering: a miss may be retried later

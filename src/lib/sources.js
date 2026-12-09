@@ -7,16 +7,36 @@
 import { frSection, entries, pronunciation, ipaFromEnglish, frEntries } from './wikitext.js';
 
 const UA = 'french-dict (chrome extension)';
+const TIMEOUT = 8000;
 
-// Wikimedia answers 429 to bursts; one short retry is enough in practice.
-async function wikitext(host, title, retry = true) {
+// Without this a stalled connection leaves the card on "…" for ever.
+const timed = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT) });
+
+// Wikimedia asks clients to make requests in series, and answers 429 to
+// bursts. One lookup needs up to four pages, so they are queued a beat apart
+// and a refusal is retried twice with a growing pause.
+let chain = Promise.resolve();
+const GAP = 250;
+
+function queued(fn) {
+  const run = chain.then(fn, fn);
+  chain = run.then(() => new Promise((r) => setTimeout(r, GAP)),
+    () => new Promise((r) => setTimeout(r, GAP)));
+  return run;
+}
+
+async function wikitext(host, title, attempt = 0) {
+  return queued(() => fetchWikitext(host, title, attempt));
+}
+
+async function fetchWikitext(host, title, attempt) {
   const url = `https://${host}/w/api.php?action=query&format=json&formatversion=2`
     + `&prop=revisions&rvprop=content&rvslots=main&origin=*&titles=${encodeURIComponent(title)}`;
-  const r = await fetch(url, { headers: { 'Api-User-Agent': UA } });
+  const r = await timed(url, { headers: { 'Api-User-Agent': UA } });
   if (r.status === 429 || r.status === 503) {
-    if (!retry) return null;
-    await new Promise((res) => setTimeout(res, 700));
-    return wikitext(host, title, false);
+    if (attempt >= 2) return null;
+    await new Promise((res) => setTimeout(res, 600 * (attempt + 1)));
+    return fetchWikitext(host, title, attempt + 1);
   }
   if (!r.ok) return null;
   const page = (await r.json())?.query?.pages?.[0];
@@ -43,11 +63,20 @@ export async function french(word) {
 
 const PER_PAGE = 10;
 
-// Tatoeba pages server-side; `page` is 1-based and `more` says whether to keep going.
-export async function examples(word, page = 1) {
+// Tatoeba pages server-side; `page` is 1-based and `more` says whether to keep
+// going. A page can come back empty once the short sentences are filtered out,
+// so up to two further pages are pulled before giving up.
+export async function examples(word, page = 1, depth = 0) {
+  const got = await onePage(word, page);
+  if (got.items.length || !got.more || depth >= 2) return got;
+  const next = await examples(word, page + 1, depth + 1);
+  return { ...next, page: next.page ?? page + 1 };
+}
+
+async function onePage(word, page) {
   const url = `https://tatoeba.org/en/api_v0/search?from=fra&sort=relevance&word_count_min=8`
     + `&query=${encodeURIComponent(word)}&page=${page}`;
-  const r = await fetch(url);
+  const r = await timed(url);
   if (!r.ok) return { items: [], more: false, total: 0 };
   const d = await r.json();
   const total = d?.paging?.Sentences?.count ?? 0;
@@ -59,5 +88,5 @@ export async function examples(word, page = 1) {
     .filter((x) => x.words >= 5)
     .sort((a, b) => a.words - b.words || a.fr.length - b.fr.length)
     .map(({ fr }) => ({ fr }));
-  return { items, more: page * PER_PAGE < total, total };
+  return { items, more: page * PER_PAGE < total, total, page };
 }

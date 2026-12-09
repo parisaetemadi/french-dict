@@ -3,12 +3,6 @@
    - part-of-speech labels are small caps sans, not italic serif (easier to skim)
    - tense headings are the loudest thing in the conjugation block on purpose
    - every rule is scoped to .fd- so a host page's stylesheet cannot reach in */
-@font-face { font-family: 'FD Garamond'; src: url('fonts/eb-garamond.woff2') format('woff2');
-  font-weight: 400 600; font-style: normal; font-display: swap; }
-@font-face { font-family: 'FD Garamond'; src: url('fonts/eb-garamond-italic.woff2') format('woff2');
-  font-weight: 400 600; font-style: italic; font-display: swap; }
-@font-face { font-family: 'FD Sans'; src: url('fonts/work-sans.woff2') format('woff2');
-  font-weight: 400 600; font-style: normal; font-display: swap; }
 
 .fd-card, .fd-page {
   --fd-paper: #ece3d2;
