@@ -2,6 +2,7 @@
 // plain verb, inflected form, noun that is also a verb form, être verb,
 // adjective, adverb, interjection, and a noun/verb pair.
 import { lookup, tableOf } from './harness.mjs';
+import { candidates } from '../src/lib/lookup.js';
 
 const has = (arr, needle) => arr.some((s) => s.toLowerCase().includes(needle));
 const glosses = (d) => d.senses.flatMap((e) => e.senses.map((s) => s.gloss));
@@ -96,8 +97,25 @@ const CASES = [
   ]],
 ];
 
+// A selection is often more than one word; these are the shapes that matter.
+const PHRASES = [
+  ['le mot', ['le mot', 'mot']],
+  ['la pomme de terre', ['la pomme de terre', 'pomme de terre', 'pomme']],
+  ['je mangeais', ['je mangeais', 'mangeais']],
+  ['  Les  Enfants ', ['les enfants', 'enfants']],
+  ['qu’il', ["qu'il"]],
+];
+
 let pass = 0;
 let fail = 0;
+
+for (const [input, expected] of PHRASES) {
+  const got = candidates(input);
+  const ok = JSON.stringify(got) === JSON.stringify(expected);
+  if (ok) pass += 1; else { fail += 1; console.log(`✗ candidates ${JSON.stringify(input)} -> ${JSON.stringify(got)}`); }
+}
+console.log(`✓ phrases       ${PHRASES.length - fail}/${PHRASES.length}`);
+
 for (const [word, checks] of CASES) {
   const data = await lookup(word);
   const results = checks(data);

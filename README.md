@@ -17,7 +17,9 @@ you can page through. No copy-paste, no tab switch, no account, no cost.
 | Spelling | a typo gets "Vouliez-vous dire…" — offline, from a 336k-word list, and it knows the French traps (missing accents, doubled consonants, swapped letters) |
 
 An inflected form resolves to its infinitive first, so selecting *mangeais*
-gives you `manger` with the grammar spelled out.
+gives you `manger` with the grammar spelled out. Selecting several words works
+too: *la pomme de terre* is tried whole, then without its article, then on the
+word carrying the meaning.
 
 ## Install
 

@@ -2,6 +2,8 @@
 // and examples from the three sources, merged into what the card renders.
 // - an inflected form also gets the infinitive's senses, under their own heading
 // - a word that is also a noun or adjective is not announced as a verb form
+// - a selection of several words is tried whole first (pomme de terre), then
+//   without its leading article, then word by word
 // - results are remembered for the life of the worker; the same word is often
 //   looked up again on another page
 import { lemmaOf, tableOf } from './conjugation.js';
@@ -16,10 +18,51 @@ const REMEMBER = 60;
 
 const NON_VERB = /^(Noun|Adjective|Adverb|Pronoun|Preposition|Conjunction|Interjection|Determiner|Numeral|Article|Proper noun)/;
 
-export async function lookup(raw) {
-  const word = raw.trim().toLowerCase().replace(/^[^\p{L}']+|[^\p{L}']+$/gu, '');
-  if (!word) return { error: 'empty' };
+// Words that carry no entry of their own worth showing when something follows.
+const LEADING = new Set(['le', 'la', 'les', "l'", 'un', 'une', 'des', 'du', 'de', "d'",
+  'au', 'aux', 'à', 'ce', 'cet', 'cette', 'ces', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes',
+  'son', 'sa', 'ses', 'notre', 'nos', 'votre', 'vos', 'leur', 'leurs', 'en', 'y',
+  'je', 'tu', 'il', 'elle', 'on', 'nous', 'vous', 'ils', 'elles', 'ne', 'pas', 'que', "qu'"]);
 
+const tidy = (s) => s.toLowerCase()
+  .replace(/[\u2019\u02bc]/g, "'")
+  .replace(/\s+/g, ' ')
+  .trim()
+  .replace(/^[^\p{L}']+|[^\p{L}']+$/gu, '');
+
+// What to try, in order, for whatever the user selected.
+export function candidates(raw) {
+  const phrase = tidy(raw);
+  if (!phrase) return [];
+  const parts = phrase.split(' ');
+  if (parts.length === 1) return [phrase];
+
+  const out = [phrase];
+  let rest = [...parts];
+  while (rest.length > 1 && LEADING.has(rest[0])) rest = rest.slice(1);
+  const trimmed = rest.join(' ');
+  if (trimmed && trimmed !== phrase) out.push(trimmed);
+
+  // Last resort: the longest remaining word, which is the one carrying meaning.
+  const longest = [...rest].sort((a, b) => b.length - a.length)[0];
+  if (longest && !out.includes(longest)) out.push(longest);
+  return out.slice(0, 3);
+}
+
+export async function lookup(raw) {
+  const tries = candidates(raw);
+  if (!tries.length) return { error: 'empty' };
+
+  for (const [i, candidate] of tries.entries()) {
+    const hit = await entryFor(candidate, i === tries.length - 1);
+    if (hit.found || i === tries.length - 1) {
+      return tries[0] === candidate ? hit : { ...hit, asked: tries[0] };
+    }
+  }
+  return { error: 'empty' };
+}
+
+async function entryFor(word, allowSuggestions) {
   if (recent.has(word)) return recent.get(word);
 
   const lemmas = await lemmaOf(word);
@@ -50,11 +93,12 @@ export async function lookup(raw) {
   // announce it as a verb form when the word has a life of its own.
   const standsAlone = sense.entries.some((e) => NON_VERB.test(e.pos));
 
-  const found = allSenses.length || allFrench.length || conj;
-  const suggestions = found ? [] : await settle(suggest(word), []);
+  const found = Boolean(allSenses.length || allFrench.length || conj);
+  const suggestions = found || !allowSuggestions ? [] : await settle(suggest(word), []);
 
   const result = {
     headword,
+    found,
     suggestions,
     lemmas: lemmas || [],
     isInflection: Boolean(verb && verb !== word && !standsAlone),
@@ -66,7 +110,11 @@ export async function lookup(raw) {
     examples: ex,
   };
 
-  if (recent.size >= REMEMBER) recent.delete(recent.keys().next().value);
-  recent.set(word, result);
+  // Only successful entries are worth remembering: a miss may be retried later
+  // as the last candidate, when it should also carry spelling suggestions.
+  if (found) {
+    if (recent.size >= REMEMBER) recent.delete(recent.keys().next().value);
+    recent.set(word, result);
+  }
   return result;
 }

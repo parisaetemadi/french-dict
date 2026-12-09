@@ -45,7 +45,8 @@
       const sel = window.getSelection();
       const text = sel?.toString().trim() ?? '';
       clear();
-      if (!text || text.length < settings.minLen || text.length > 40 || /\s/.test(text) || !/\p{L}/u.test(text)) {
+      const words = text.split(/\s+/).length;
+      if (!text || text.length < settings.minLen || text.length > 48 || words > 4 || !/\p{L}/u.test(text)) {
         if (!text) close();
         return;
       }

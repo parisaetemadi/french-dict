@@ -43,6 +43,7 @@
 }
 .fd-card * { box-sizing: border-box; font-family: inherit; }
 
+.fd-asked { font-size: 11px; letter-spacing: .06em; color: var(--fd-muted); margin-bottom: 2px; }
 .fd-head { display: flex; align-items: center; gap: 8px; }
 .fd-word { font-family: var(--fd-serif); font-size: 27px; line-height: 1.1; font-weight: 500; }
 .fd-ipa { font-family: var(--fd-serif); font-style: italic; font-size: 13.5px; color: var(--fd-muted); }

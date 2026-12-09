@@ -169,7 +169,7 @@
   function render(data) {
     const card = el('div', 'fd-card');
     if (data.error || (!data.senses?.length && !data.frenchSenses?.length && !data.conjugation)) {
-      card.append(el('div', 'fd-word', data.headword || '—'));
+      card.append(el('div', 'fd-word', data.asked || data.headword || '—'));
       const list = data.suggestions || [];
       if (!list.length) {
         card.append(el('div', 'fd-note', 'Rien trouvé pour ce mot.'));
@@ -185,6 +185,10 @@
       }
       card.append(row);
       return card;
+    }
+
+    if (data.asked && data.asked !== data.headword) {
+      card.append(el('div', 'fd-asked', `« ${data.asked} »`));
     }
 
     const head = el('div', 'fd-head');
