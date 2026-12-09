@@ -5,10 +5,17 @@ import { lookup } from './lib/lookup.js';
 import { tableOf } from './lib/conjugation.js';
 import { examples } from './lib/sources.js';
 
+// Nothing here may throw synchronously: a listener that throws leaves the
+// sender waiting until the port closes.
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-  if (msg?.type === 'lookup') { lookup(msg.word).then(reply, (e) => reply({ error: String(e) })); return true; }
-  if (msg?.type === 'examples') { examples(msg.word, msg.page).then(reply, () => reply({ items: [], more: false })); return true; }
-  if (msg?.type === 'conjugate') { tableOf(msg.lemma).then(reply, () => reply(null)); return true; }
+  try {
+    if (msg?.type === 'lookup') { lookup(msg.word).then(reply, (e) => reply({ error: String(e) })); return true; }
+    if (msg?.type === 'examples') { examples(msg.word, msg.page).then(reply, () => reply({ items: [], more: false })); return true; }
+    if (msg?.type === 'conjugate') { tableOf(msg.lemma).then(reply, () => reply(null)); return true; }
+  } catch (e) {
+    reply({ error: String(e) });
+    return true;
+  }
   return false;
 });
 

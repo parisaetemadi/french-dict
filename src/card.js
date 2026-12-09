@@ -33,7 +33,19 @@
     speechSynthesis.speak(u);
   }
 
-  const ask = (msg) => new Promise((res) => chrome.runtime.sendMessage(msg, res));
+  // The service worker sleeps and is woken per message. If it fails to wake,
+  // or dies mid-reply, the callback runs with no answer and Chrome records an
+  // unchecked lastError; reading it and resolving keeps the card from hanging.
+  const ask = (msg) => new Promise((res) => {
+    try {
+      chrome.runtime.sendMessage(msg, (reply) => {
+        const failed = chrome.runtime.lastError;
+        res(reply ?? { error: failed ? 'no-response' : 'empty' });
+      });
+    } catch {
+      res({ error: 'no-response' });
+    }
+  });
 
   function highlight(sentence, word) {
     const frag = document.createDocumentFragment();
@@ -192,9 +204,9 @@
       card.append(el('div', 'fd-word', data.asked || data.headword || '—'));
       const list = data.suggestions || [];
       if (!list.length) {
-        card.append(el('div', 'fd-note', data.error === 'timeout'
-          ? 'Pas de réponse — vérifiez la connexion.'
-          : 'Rien trouvé pour ce mot.'));
+        const why = { timeout: 'Pas de réponse — vérifiez la connexion.',
+          'no-response': 'L’extension n’a pas répondu — rechargez la page.' };
+        card.append(el('div', 'fd-note', why[data.error] || 'Rien trouvé pour ce mot.'));
         return card;
       }
       card.append(guesses(card, list));
