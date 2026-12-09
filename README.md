@@ -1,0 +1,44 @@
+# Littré — French dictionary for Chrome
+
+Select a French word on any page and get the whole entry in place: meaning in
+French *or* English, pronunciation, every tense of the verb, and real sentences
+you can page through. No copy-paste, no tab switch, no account, no cost.
+
+## What it shows
+
+| | |
+|---|---|
+| Definitions | French (Wiktionnaire) and English (Wiktionary), one click apart |
+| Pronunciation | IPA + the human recording from Wikimedia Commons, falling back to the browser's French voice |
+| Conjugation | all 16 tenses, simple and compound, reflexives and agreement included — offline |
+| Examples | bilingual sentences from Tatoeba, "plus d'exemples" pages through the rest |
+| Saved words | star a word, export the list as CSV for Anki |
+
+An inflected form resolves to its infinitive first, so selecting *mangeais*
+gives you `manger` with the grammar spelled out.
+
+## Install
+
+1. `npm install && npm run build:data` (writes `src/data/`, ~13 MB)
+2. Chrome → `chrome://extensions` → **Developer mode** on → **Load unpacked** → pick `src/`
+
+Then select any French word. A small `é` appears; click it. Turn on
+*Ouvrir la fiche dès la sélection* in the options to skip that click.
+
+## Tests
+
+`npm test` runs the real lookup pipeline against saved Wiktionary and Tatoeba
+responses in `test/fixtures/`, checking 64 specific facts (is `aller` conjugated
+with *être*, does `pomme` stop claiming to be a verb form, do examples come back
+translated). `npm run test:live` runs the same checks against the live APIs.
+
+## Where the data comes from
+
+| Source | Used for | Licence |
+|---|---|---|
+| fr.wiktionary.org | French definitions, IPA, audio file names | CC BY-SA |
+| en.wiktionary.org | English definitions, usage examples | CC BY-SA |
+| tatoeba.org | bilingual example sentences | CC BY |
+| [french-verbs-lefff](https://github.com/RosaeNLP/rosaenlp) | 7 826 verbs' simple tenses, bundled offline | Apache-2.0 |
+
+Nothing is sent anywhere else, and no key is needed.

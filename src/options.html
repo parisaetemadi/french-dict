@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Littré — réglages</title>
+<style>
+  body { margin: 0; padding: 48px; background: #fcfbf7; color: #1b1a17;
+         font: 14px/1.6 ui-sans-serif, -apple-system, "Segoe UI", Helvetica, sans-serif; }
+  main { max-width: 440px; margin: 0 auto; }
+  h1 { font: 400 28px/1.2 Georgia, "Times New Roman", serif; margin: 0 0 4px; }
+  p.sub { color: #857f72; font: italic 14px/1.5 Georgia, serif; margin: 0 0 28px; }
+  label { display: flex; gap: 10px; align-items: flex-start; padding: 14px 0; border-top: 1px solid #e6e1d6; }
+  label span { flex: 1; }
+  small { display: block; color: #857f72; }
+  input[type=number] { width: 54px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Littré</h1>
+  <p class="sub">Dictionnaire français — réglages</p>
+  <label><input type="checkbox" id="instant"><span>Ouvrir la fiche dès la sélection
+    <small>Sans ce réglage, un petit bouton apparaît et vous cliquez dessus.</small></span></label>
+  <label><select id="lang"><option value="fr">Français</option><option value="en">English</option></select>
+    <span>Langue des définitions
+    <small>Vous pouvez aussi basculer FR / EN sur chaque fiche.</small></span></label>
+  <label><input type="number" id="minLen" min="1" max="6"><span>Longueur minimale du mot
+    <small>Évite les fiches pour « a », « de », « le ».</small></span></label>
+</main>
+<script src="options.js"></script>
+</body>
+</html>

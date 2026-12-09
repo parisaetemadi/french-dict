@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Littré</title>
+<link rel="stylesheet" href="card.css">
+<style>
+  body { margin: 0; width: 392px; background: #fcfbf7; font-family: ui-sans-serif, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .fd-card { position: static; width: 100%; max-height: none; border: 0; box-shadow: none; padding-top: 10px; }
+  header { padding: 14px 20px 10px; border-bottom: 1px solid #e6e1d6; display: flex; gap: 8px; align-items: center; }
+  input {
+    flex: 1; border: 0; border-bottom: 1px solid #e6e1d6; background: none;
+    font: 400 20px/1.2 Georgia, "Times New Roman", serif; color: #1b1a17; padding: 3px 0; outline: none;
+  }
+  input:focus { border-bottom-color: #2a3f5f; }
+  input::placeholder { color: #b5afa1; font-style: italic; }
+  #out { min-height: 60px; }
+  .hint { padding: 16px 20px; color: #857f72; font: italic 13px/1.6 Georgia, serif; }
+  .list { padding: 4px 20px 18px; }
+  .list h3 { font: 400 10px/1 ui-sans-serif, sans-serif; letter-spacing: .13em; text-transform: uppercase; color: #857f72; border-bottom: 1px solid #e6e1d6; padding-bottom: 5px; margin: 0 0 8px; }
+  .row { display: flex; gap: 8px; align-items: baseline; font-size: 13px; padding: 2px 0; }
+  .row b { font: 400 14px Georgia, serif; }
+  .row span { color: #857f72; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row button { margin-left: auto; }
+</style>
+</head>
+<body>
+  <header>
+    <input id="q" type="search" placeholder="un mot français…" autofocus autocomplete="off" spellcheck="false">
+  </header>
+  <div id="out"></div>
+  <div class="hint" id="hint">Ou sélectionnez un mot sur n’importe quelle page.</div>
+  <div class="list" id="saved"></div>
+  <script src="card.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

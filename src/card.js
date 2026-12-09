@@ -1,0 +1,245 @@
+// Renders one dictionary card. Loaded as a plain script in both the content
+// script and the popup, so it exposes a single global, FD.
+// - render(data) builds the whole card; moods are tabs, examples paginate
+// - speak() prefers the human Commons recording and falls back to fr-FR TTS
+// - saved words live in chrome.storage.local under `saved`
+(() => {
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+
+  const MOOD_ORDER = ['Indicatif', 'Conditionnel', 'Subjonctif', 'Impératif'];
+
+  let audio;
+  function speak(text, url) {
+    if (url) {
+      audio?.pause();
+      audio = new Audio(url);
+      audio.play().catch(() => speak(text, null));
+      return;
+    }
+    if (!window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'fr-FR';
+    u.rate = 0.95;
+    const v = speechSynthesis.getVoices().find((x) => x.lang?.startsWith('fr'));
+    if (v) u.voice = v;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  }
+
+  const ask = (msg) => new Promise((res) => chrome.runtime.sendMessage(msg, res));
+
+  function highlight(sentence, word) {
+    const frag = document.createDocumentFragment();
+    const stem = word.length > 4 ? word.slice(0, Math.max(4, word.length - 2)) : word;
+    const re = new RegExp(`(${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\p{L}*)`, 'giu');
+    let last = 0;
+    for (const m of sentence.matchAll(re)) {
+      frag.append(sentence.slice(last, m.index), el('b', null, m[0]));
+      last = m.index + m[0].length;
+    }
+    frag.append(sentence.slice(last));
+    return frag;
+  }
+
+  function conjugationBlock(conj) {
+    const wrap = el('div');
+    wrap.append(el('div', 'fd-label', `Conjugaison — ${conj.lemma} (${conj.aux})`));
+
+    const principal = el('div', 'fd-grid fd-principal');
+    for (const [k, v] of Object.entries(conj.forms)) {
+      if (!v) continue;
+      const s = el('span');
+      s.append(el('em', null, `${k} · `), document.createTextNode(v));
+      principal.append(s);
+    }
+    wrap.append(principal);
+
+    const moods = [...new Set(conj.groups.map((g) => g.mood))]
+      .sort((a, b) => MOOD_ORDER.indexOf(a) - MOOD_ORDER.indexOf(b));
+    const tabs = el('div', 'fd-moods');
+    const body = el('div');
+
+    const show = (mood) => {
+      [...tabs.children].forEach((t) => t.classList.toggle('fd-on', t.dataset.mood === mood));
+      body.textContent = '';
+      for (const g of conj.groups.filter((x) => x.mood === mood)) {
+        const t = el('div', 'fd-tense');
+        t.append(el('div', 'fd-tense-name', g.tense));
+        const grid = el('div', 'fd-grid');
+        for (const r of g.rows) {
+          if (!r.display) continue;
+          const s = el('span');
+          s.append(document.createTextNode(r.display));
+          grid.append(s);
+        }
+        t.append(grid);
+        body.append(t);
+      }
+    };
+
+    for (const m of moods) {
+      const b = el('button', 'fd-tab', m);
+      b.dataset.mood = m;
+      b.addEventListener('click', () => show(m));
+      tabs.append(b);
+    }
+    wrap.append(tabs, body);
+    show(moods[0]);
+    return wrap;
+  }
+
+  function examplesBlock(data) {
+    const wrap = el('div');
+    wrap.append(el('div', 'fd-label', 'Exemples'));
+    const list = el('div');
+    let page = 1;
+
+    const add = (items) => {
+      for (const x of items) {
+        const p = el('div', 'fd-ex');
+        const fr = el('div', 'fd-fr');
+        fr.append(highlight(x.fr, data.headword));
+        const en = el('div', 'fd-en', x.en);
+        fr.addEventListener('click', () => speak(x.fr));
+        fr.style.cursor = 'pointer';
+        p.append(fr, en);
+        list.append(p);
+      }
+    };
+
+    add(data.examples.items);
+    if (!data.examples.items.length) list.append(el('div', 'fd-empty', 'Aucun exemple trouvé.'));
+
+    const foot = el('div', 'fd-more');
+    const more = el('button', 'fd-btn', "Plus d'exemples");
+    const count = el('span', 'fd-count');
+    const setCount = () => {
+      const shown = list.querySelectorAll('.fd-ex').length;
+      count.textContent = data.examples.total ? `${shown} / ${data.examples.total}` : '';
+    };
+
+    more.addEventListener('click', async () => {
+      more.disabled = true;
+      more.textContent = '…';
+      page += 1;
+      const next = await ask({ type: 'examples', word: data.headword, page });
+      add(next.items);
+      setCount();
+      more.textContent = "Plus d'exemples";
+      more.disabled = false;
+      if (!next.more || !next.items.length) more.remove();
+    });
+
+    setCount();
+    if (data.examples.more) foot.append(more);
+    foot.append(count);
+    wrap.append(list, foot);
+    return wrap;
+  }
+
+  async function prefs() {
+    const { settings = {} } = await chrome.storage.local.get('settings');
+    return { lang: 'en', ...settings };
+  }
+
+  async function setLang(lang) {
+    const { settings = {} } = await chrome.storage.local.get('settings');
+    await chrome.storage.local.set({ settings: { ...settings, lang } });
+  }
+
+  async function savedSet() {
+    const { saved = {} } = await chrome.storage.local.get('saved');
+    return saved;
+  }
+
+  function render(data) {
+    const card = el('div', 'fd-card');
+    if (data.error || (!data.senses?.length && !data.frenchSenses?.length && !data.conjugation)) {
+      card.append(el('div', 'fd-word', data.headword || '—'));
+      card.append(el('div', 'fd-note', 'Rien trouvé pour ce mot.'));
+      return card;
+    }
+
+    const head = el('div', 'fd-head');
+    head.append(el('div', 'fd-word', data.headword));
+    if (data.ipa) head.append(el('div', 'fd-ipa', `\\${data.ipa}\\`));
+    head.append(el('div', 'fd-spacer'));
+
+    const say = el('button', 'fd-btn fd-icon', '♪');
+    say.title = 'Prononcer';
+    say.addEventListener('click', () => speak(data.headword, data.audio));
+    const star = el('button', 'fd-btn fd-icon', '☆');
+    star.title = 'Enregistrer ce mot';
+    savedSet().then((s) => {
+      if (s[data.headword]) { star.textContent = '★'; star.classList.add('fd-on'); }
+    });
+    star.addEventListener('click', async () => {
+      const saved = await savedSet();
+      if (saved[data.headword]) delete saved[data.headword];
+      else saved[data.headword] = { ipa: data.ipa, gloss: data.senses[0]?.senses[0]?.gloss || '', at: Date.now() };
+      await chrome.storage.local.set({ saved });
+      const on = Boolean(saved[data.headword]);
+      star.textContent = on ? '★' : '☆';
+      star.classList.toggle('fd-on', on);
+    });
+    const toggle = el('div', 'fd-lang');
+    const sensesBox = el('div');
+
+    const drawSenses = (lang) => {
+      sensesBox.textContent = '';
+      const list = lang === 'fr' ? data.frenchSenses : data.senses;
+      [...toggle.children].forEach((b) => b.classList.toggle('fd-on', b.dataset.lang === lang));
+      if (!list?.length) {
+        sensesBox.append(el('div', 'fd-empty', lang === 'fr'
+          ? 'Pas de définition française.' : 'No English definition.'));
+        return;
+      }
+      for (const entry of list) {
+        sensesBox.append(el('div', 'fd-pos', entry.pos));
+        const ul = el('ul', 'fd-senses');
+        for (const sense of entry.senses.slice(0, 6)) {
+          const li = el('li', null, sense.gloss);
+          for (const ex of sense.examples.slice(0, 1)) {
+            const u = el('span', 'fd-ux');
+            u.append(el('i', null, ex.fr), document.createTextNode(ex.en ? ` — ${ex.en}` : ''));
+            li.append(u);
+          }
+          ul.append(li);
+        }
+        sensesBox.append(ul);
+      }
+    };
+
+    for (const [code, label] of [['fr', 'FR'], ['en', 'EN']]) {
+      const b = el('button', 'fd-langbtn', label);
+      b.dataset.lang = code;
+      b.title = code === 'fr' ? 'Définitions en français' : 'English definitions';
+      b.addEventListener('click', () => { setLang(code); drawSenses(code); });
+      toggle.append(b);
+    }
+
+    head.append(toggle, say, star);
+    card.append(head);
+
+    if (data.isInflection) {
+      const note = el('div', 'fd-note');
+      note.append(document.createTextNode('forme de '), el('b', null, data.lemmas.join(', ')));
+      card.append(note);
+    }
+
+    card.append(sensesBox);
+    prefs().then(({ lang }) => drawSenses(data.frenchSenses?.length || data.senses?.length ? lang : 'en'));
+
+    if (data.conjugation) card.append(conjugationBlock(data.conjugation));
+    card.append(examplesBlock(data));
+    card.append(el('div', 'fd-foot', 'Wiktionnaire · Tatoeba'));
+    return card;
+  }
+
+  window.FD = { render, speak, ask, el };
+})();

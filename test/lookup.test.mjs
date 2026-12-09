@@ -1,0 +1,112 @@
+// What a right answer looks like, for ten words chosen to cover the shapes:
+// plain verb, inflected form, noun that is also a verb form, être verb,
+// adjective, adverb, interjection, and a noun/verb pair.
+import { lookup, tableOf } from './harness.mjs';
+
+const has = (arr, needle) => arr.some((s) => s.toLowerCase().includes(needle));
+const glosses = (d) => d.senses.flatMap((e) => e.senses.map((s) => s.gloss));
+const frGlosses = (d) => d.frenchSenses.flatMap((e) => e.senses.map((s) => s.gloss));
+const posList = (d) => d.senses.map((e) => e.pos);
+const tense = (d, mood, name) => d.conjugation?.groups.find((g) => g.mood === mood && g.tense === name);
+
+const CASES = [
+  ['manger', (d) => [
+    ['ipa', d.ipa === 'mɑ̃.ʒe'],
+    ['audio', /Fr-manger/.test(d.audio || '')],
+    ['sense: to eat', has(glosses(d), 'to eat')],
+    ['french sense', has(frGlosses(d), 'avaler un aliment')],
+    ['french part of speech', d.frenchSenses.map((e) => e.pos).includes('Verbe')],
+    ['part of speech', posList(d).includes('Verb')],
+    ['not flagged as a form', d.isInflection === false],
+    ['aux avoir', d.conjugation?.aux === 'avoir'],
+    ['16 tenses', d.conjugation?.groups.length === 16],
+    ['présent', tense(d, 'Indicatif', 'Présent').rows[0].display === 'je mange'],
+    ['passé composé', tense(d, 'Indicatif', 'Passé composé').rows[0].display === "j'ai mangé"],
+    ['subjonctif', tense(d, 'Subjonctif', 'Présent').rows[2].display === 'il/elle mange'],
+    ['impératif', tense(d, 'Impératif', 'Présent').rows[1].display === 'mange'],
+    ['participe passé', d.conjugation?.forms['Participe passé'] === 'mangé'],
+    ['examples', d.examples.items.length >= 5],
+    ['examples translated', d.examples.items.every((x) => x.en)],
+    ['examples are sentences', d.examples.items.filter((x) => x.fr.split(' ').length >= 5).length >= 8],
+  ]],
+  ['mangeais', (d) => [
+    ['lemma found', d.lemmas.includes('manger')],
+    ['flagged as a form', d.isInflection === true],
+    ['ipa', d.ipa === 'mɑ̃.ʒɛ'],
+    ['grammar explained', has(glosses(d), 'imperfect')],
+    ['infinitive senses too', has(glosses(d), 'to eat')],
+    ['french grammar line', has(frGlosses(d), 'imparfait')],
+    ['conjugation of the infinitive', d.conjugation?.lemma === 'manger'],
+  ]],
+  ['pomme', (d) => [
+    ['ipa', d.ipa === 'pɔm'],
+    ['noun first', posList(d)[0] === 'Noun'],
+    ['sense: apple', has(glosses(d), 'apple')],
+    ['french sense', has(frGlosses(d), 'fruit du pommier')],
+    ['not called a verb form', d.isInflection === false],
+    ['examples about apples', d.examples.items.some((x) => /pomme/i.test(x.fr))],
+  ]],
+  ['aller', (d) => [
+    ['aux être', d.conjugation?.aux === 'être'],
+    ['irregular présent', tense(d, 'Indicatif', 'Présent').rows[0].display === 'je vais'],
+    ['irregular futur', tense(d, 'Indicatif', 'Futur simple').rows[0].display === "j'irai"],
+    ['agreement in passé composé', tense(d, 'Indicatif', 'Passé composé').rows[0].display === 'je suis allé(e)'],
+    ['plural agreement', tense(d, 'Indicatif', 'Passé composé').rows[3].display === 'nous sommes allé(e)s'],
+    ['16 tenses', d.conjugation?.groups.length === 16],
+  ]],
+  ['allée', (d) => [
+    ['lemma found', d.lemmas.includes('aller')],
+    ['noun sense kept', posList(d).some((p) => p.startsWith('Noun'))],
+    ['not called a verb form', d.isInflection === false],
+    ['conjugation still offered', Boolean(d.conjugation)],
+  ]],
+  ['beau', (d) => [
+    ['ipa', d.ipa === 'bo'],
+    ['adjective', posList(d).includes('Adjective')],
+    ['sense: handsome', has(glosses(d), 'handsome')],
+    ['french sense', has(frGlosses(d), 'agréable')],
+    ['no conjugation', d.conjugation === null],
+  ]],
+  ['vite', (d) => [
+    ['ipa', d.ipa === 'vit'],
+    ['adverb', posList(d).includes('Adverb')],
+    ['sense: quickly', has(glosses(d), 'quickly')],
+  ]],
+  ['heureusement', (d) => [
+    ['adverb', posList(d).includes('Adverb')],
+    ['sense: fortunately', has(glosses(d), 'fortunately')],
+  ]],
+  ['bonjour', (d) => [
+    ['sense: hello', has(glosses(d), 'hello')],
+    ['examples', d.examples.items.length >= 3],
+  ]],
+  ['souvenir', (d) => [
+    ['noun and verb', posList(d).some((p) => p.startsWith('Noun')) && posList(d).some((p) => p.startsWith('Verb'))],
+    ['sense: memory', has(glosses(d), 'memor')],
+  ]],
+];
+
+let pass = 0;
+let fail = 0;
+for (const [word, checks] of CASES) {
+  const data = await lookup(word);
+  const results = checks(data);
+  const bad = results.filter(([, ok]) => !ok);
+  pass += results.length - bad.length;
+  fail += bad.length;
+  const mark = bad.length ? '✗' : '✓';
+  console.log(`${mark} ${word.padEnd(14)} ${results.length - bad.length}/${results.length}`
+    + (bad.length ? `   failed: ${bad.map(([n]) => n).join(', ')}` : ''));
+}
+
+// The conjugation data must cover every verb it claims to, not just the famous ones.
+const SPOT = ['finir', 'prendre', 'pouvoir', 'falloir', 'naître', 'acheter', 'appeler', 'envoyer', 's’asseoir', 'haïr'];
+for (const v of SPOT) {
+  const t = await tableOf(v);
+  if (!t) { console.log(`✗ table ${v}: missing`); fail += 1; continue; }
+  const empty = t.groups.filter((g) => g.rows.every((r) => !r.display));
+  if (empty.length) { console.log(`✗ table ${v}: empty tenses ${empty.map((g) => g.tense)}`); fail += 1; } else pass += 1;
+}
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

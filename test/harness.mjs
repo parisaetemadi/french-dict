@@ -1,0 +1,43 @@
+// Offline test harness: runs the real lookup pipeline against saved fixtures.
+// - stubs chrome.runtime.getURL + fetch so the shipped data shards load from disk
+//   and the three network sources are served from test/fixtures
+// - LIVE=1 lets the same checks run against the real APIs
+import { readFileSync, existsSync } from 'node:fs';
+
+const root = new URL('..', import.meta.url).pathname;
+const fx = (f) => JSON.parse(readFileSync(`${root}test/fixtures/${f}`, 'utf8'));
+const live = process.env.LIVE === '1';
+
+const pages = (file) => Object.fromEntries(
+  fx(file).query.pages.filter((p) => p.revisions).map((p) => [p.title, p.revisions[0].slots.main.content]),
+);
+const EN = pages('en.json');
+const FR = pages('fr.json');
+
+const wikiResponse = (store, title) => ({
+  ok: true,
+  status: 200,
+  json: async () => ({ query: { pages: [{ title, ...(store[title] ? { revisions: [{ slots: { main: { content: store[title] } } }] } : {}) }] } }),
+});
+
+globalThis.chrome = { runtime: { getURL: (p) => `${root}src/${p}` } };
+
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, opts) => {
+  const u = String(url);
+  if (u.startsWith('http') && live) return realFetch(u, opts);
+  if (u.includes('en.wiktionary.org')) return wikiResponse(EN, decodeURIComponent(u.split('titles=')[1]));
+  if (u.includes('fr.wiktionary.org')) return wikiResponse(FR, decodeURIComponent(u.split('titles=')[1]));
+  if (u.includes('tatoeba.org')) {
+    const q = decodeURIComponent(new URL(u).searchParams.get('query'));
+    const f = `tatoeba-${q}.json`;
+    const body = existsSync(`${root}test/fixtures/${f}`) ? fx(f) : { paging: { Sentences: { count: 0 } }, results: [] };
+    return { ok: true, status: 200, json: async () => body };
+  }
+  const path = u.replace('file://', '');
+  if (!existsSync(path)) return { ok: false, status: 404 };
+  return { ok: true, status: 200, json: async () => JSON.parse(readFileSync(path, 'utf8')) };
+};
+
+export const { lookup } = await import(`${root}src/lib/lookup.js`);
+export const { tableOf, lemmaOf } = await import(`${root}src/lib/conjugation.js`);

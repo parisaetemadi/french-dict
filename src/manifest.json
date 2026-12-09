@@ -1,0 +1,63 @@
+{
+  "manifest_version": 3,
+  "name": "Littré — French dictionary",
+  "version": "0.1.0",
+  "description": "Select any French word on any page: meaning, pronunciation, conjugation and real examples, without leaving the page.",
+  "permissions": [
+    "storage",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "https://en.wiktionary.org/*",
+    "https://fr.wiktionary.org/*",
+    "https://tatoeba.org/*",
+    "https://commons.wikimedia.org/*",
+    "https://upload.wikimedia.org/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "card.js",
+        "content.js"
+      ],
+      "css": [
+        "card.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Littré",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_page": "options.html",
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "card.css"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
