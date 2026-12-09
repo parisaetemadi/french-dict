@@ -16,6 +16,9 @@ const settle = (p, fallback) => p.catch(() => fallback);
 const recent = new Map();
 const REMEMBER = 60;
 
+// Same idea on the English side, used when fr.wiktionary could not be reached.
+const NON_VERB_EN = /^(Noun|Adjective|Adverb|Pronoun|Preposition|Conjunction|Interjection|Determiner|Numeral|Article|Proper noun)/;
+
 // A French part of speech that is not a verb form; read off fr.wiktionary.
 const NON_VERB_FR = new Set(['Nom', 'Nom propre', 'Adjectif', 'Adverbe', 'Pronom',
   'Préposition', 'Conjonction', 'Interjection', 'Article', 'Déterminant',
@@ -33,6 +36,32 @@ const GRAMMAR_ONLY = [
 ];
 
 const isGrammar = (gloss) => GRAMMAR_ONLY.some((re) => re.test(gloss));
+
+// "Féminin singulier de clair" is not a definition, it is a pointer. The word
+// it points at is what the reader actually wants, so it is fetched and shown
+// first, under a note saying how the two are related.
+const FORM_OF = [
+  [/^f[ée]minin\s+pluriel\s+de\s+([\p{L}'’-]+)/iu, 'féminin pluriel de'],
+  [/^f[ée]minin\s+(?:singulier\s+)?de\s+([\p{L}'’-]+)/iu, 'féminin de'],
+  [/^masculin\s+pluriel\s+de\s+([\p{L}'’-]+)/iu, 'masculin pluriel de'],
+  [/^pluriel\s+de\s+([\p{L}'’-]+)/iu, 'pluriel de'],
+  [/^feminine\s+plural\s+of\s+([\p{L}'’-]+)/iu, 'féminin pluriel de'],
+  [/^feminine\s+(?:singular\s+)?of\s+([\p{L}'’-]+)/iu, 'féminin de'],
+  [/^masculine\s+plural\s+of\s+([\p{L}'’-]+)/iu, 'masculin pluriel de'],
+  [/^plural\s+of\s+([\p{L}'’-]+)/iu, 'pluriel de'],
+];
+
+function formOf(entries, word) {
+  for (const entry of entries) {
+    for (const { gloss } of entry.senses) {
+      for (const [re, label] of FORM_OF) {
+        const m = re.exec(gloss);
+        if (m && m[1].toLowerCase() !== word) return { base: m[1].toLowerCase(), label };
+      }
+    }
+  }
+  return null;
+}
 
 const withoutGrammar = (entries) => entries
   .map((e) => ({ ...e, senses: e.senses.filter((x) => !isGrammar(x.gloss)) }))
@@ -100,12 +129,20 @@ async function entryFor(word, allowSuggestions) {
 
   // `pomme` is a noun that happens to also be a form of `pommer`: a word with
   // a life of its own is not announced, or padded out, as a verb form.
-  const standsAlone = p.entries.some((e) => NON_VERB_FR.has(e.pos));
+  let sense = { entries: [], ipa: null };
+  let standsAlone = p.entries.some((e) => NON_VERB_FR.has(e.pos));
+
+  // If the French page could not be fetched, ask the English one before
+  // assuming the word is nothing but a verb form.
+  if (!standsAlone && !p.entries.length && verb && verb !== word) {
+    sense = await settle(senses(word), { entries: [], ipa: null });
+    standsAlone = sense.entries.some((e) => NON_VERB_EN.test(e.pos));
+  }
+
   const inflection = Boolean(verb && verb !== word && !standsAlone);
 
   // Step two: the English page. For an inflected form its own page only says
   // "imperfect of manger", so the infinitive's two pages are fetched instead.
-  let sense = { entries: [], ipa: null };
   let allFrench = p.entries;
   if (inflection) {
     const [lemmaEn, lemmaFr] = await Promise.all([
@@ -114,8 +151,27 @@ async function entryFor(word, allowSuggestions) {
     ]);
     sense = { entries: lemmaEn.entries.map((e) => ({ ...e, pos: `${e.pos} — ${verb}` })), ipa: lemmaEn.ipa };
     allFrench = [...p.entries, ...lemmaFr.entries.map((e) => ({ ...e, pos: `${e.pos} — ${verb}` }))];
-  } else {
+  } else if (!sense.entries.length) {
     sense = await settle(senses(word), { entries: [], ipa: null });
+  }
+
+  // A word that is only the feminine or plural of another: show that one.
+  // `allée` points at `allé`, which is itself a participle: that is a verb,
+  // not a separate word, so the conjugation stays and the pointer is ignored.
+  const pointer = formOf([...p.entries, ...sense.entries], word);
+  const pointsAtVerbForm = pointer ? Boolean(await lemmaOf(pointer.base)) : false;
+  let baseLabel = null;
+  let baseWord = null;
+  if (pointer && !pointsAtVerbForm) {
+    baseWord = pointer.base;
+    baseLabel = pointer.label;
+    const [baseFr, baseEn] = await Promise.all([
+      settle(french(pointer.base), { entries: [] }),
+      settle(senses(pointer.base), { entries: [], ipa: null }),
+    ]);
+    const tag = (e) => ({ ...e, pos: `${e.pos} — ${pointer.base}` });
+    allFrench = [...baseFr.entries.map(tag), ...allFrench];
+    sense = { ...sense, entries: [...baseEn.entries.map(tag), ...sense.entries] };
   }
 
   let allSenses = sense.entries;
@@ -128,10 +184,10 @@ async function entryFor(word, allowSuggestions) {
     if (fromLemma?.items.length) exs = { ...fromLemma, word: verb };
   }
 
-  if (verb && verb !== word) {
-    allSenses = withoutGrammar(allSenses);
-    allFrench = withoutGrammar(allFrench);
-  }
+  // Grammar-only lines never earn their space: the note above and the
+  // conjugation table below already say it, and say it better.
+  allSenses = withoutGrammar(allSenses);
+  allFrench = withoutGrammar(allFrench);
 
   const found = Boolean(allSenses.length || allFrench.length || conj);
   const suggestions = found || !allowSuggestions ? [] : await settle(suggest(word), []);
@@ -140,13 +196,17 @@ async function entryFor(word, allowSuggestions) {
     headword,
     found,
     suggestions,
-    lemmas: lemmas || [],
-    isInflection: inflection,
+    lemmas: baseWord ? [baseWord] : (lemmas || []),
+    isInflection: inflection || Boolean(baseWord),
+    formLabel: baseLabel || 'forme de',
     ipa: p.ipa || sense.ipa,
     audio: audioUrl(p.audio),
     senses: allSenses,
     frenchSenses: allFrench,
-    conjugation: conj,
+    // A table is worth keeping for a participle like `recommandé`, which is
+    // also an adjective and a noun. It is only noise when the word is simply
+    // the feminine or plural of another word, as `claire` is of `clair`.
+    conjugation: baseWord ? null : conj,
     examples: exs,
   };
 

@@ -341,7 +341,8 @@
 
     if (data.isInflection) {
       const note = el('div', 'fd-note');
-      note.append(document.createTextNode('forme de '), el('b', null, data.lemmas.join(', ')));
+      note.append(document.createTextNode(`${data.formLabel || 'forme de'} `),
+        el('b', null, data.lemmas.join(', ')));
       card.append(note);
     }
 
