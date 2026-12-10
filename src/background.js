@@ -1,7 +1,7 @@
 // Service worker: the only place that talks to the network or reads the verb data.
 // - 'lookup' / 'examples' / 'conjugate' serve the card and the popup
 // - a right-click menu mirrors the selection path for pages that swallow mouseup
-import { lookup, sentencesFor } from './lib/lookup.js';
+import { lookup, sentencesFor, sentence } from './lib/lookup.js';
 import { tableOf, lemmaOf } from './lib/conjugation.js';
 import { examples, french, audioUrl } from './lib/sources.js';
 import { cached, remember } from './lib/store.js';
@@ -25,6 +25,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     // The pill warms a word up while the cursor is still travelling to it.
     if (msg?.type === 'prefetch') { lookup(msg.word).catch(() => {}); reply({ ok: true }); return false; }
     if (msg?.type === 'examples') { sentences(msg.word, msg.page).then(reply, () => reply({ items: [], more: false })); return true; }
+    // Asked for from the card, when a word was looked up out of a longer
+    // selection and the whole of it is what the reader wanted.
+    if (msg?.type === 'sentence') { sentence(msg.text).then(reply, (e) => reply({ error: String(e) })); return true; }
     if (msg?.type === 'audio') { recording(msg.word).then((url) => reply({ url }), () => reply({ url: null })); return true; }
     if (msg?.type === 'conjugate') { tableOf(msg.lemma).then(reply, () => reply(null)); return true; }
   } catch (e) {

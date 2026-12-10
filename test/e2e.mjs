@@ -200,6 +200,26 @@ check('sentence: English translation shown', /look like an idiot/.test(sentence.
 check('sentence: French words look up', sentence.asked === 'idiot', `clicked -> ${sentence.asked}`);
 check('sentence: English not clickable', sentence.clickable === 7, `${sentence.clickable} clickable`);
 
+// A word found inside a longer selection: that selection must be readable
+// and translatable from the card, without a fresh search.
+const asked = await admin.evaluate(async () => {
+  const card = window.FD.render({
+    headword: 'ville', asked: 'la ville est belle', found: true,
+    senses: [], frenchSenses: [{ pos: 'Nom', senses: [{ gloss: 'Une cité.', examples: [] }] }],
+    suggestions: [], examples: { items: [], more: false, total: 0 },
+  });
+  document.body.append(card);
+  const row = card.querySelector('.fd-asked');
+  return {
+    text: row?.querySelector('.fd-askedtext')?.textContent,
+    hear: Boolean(row?.querySelector('.fd-askedsay')),
+    button: row?.querySelector('.fd-askedbtn')?.textContent,
+  };
+});
+check('selection: whole phrase kept', asked.text === '« la ville est belle »', asked.text);
+check('selection: can be heard', asked.hear);
+check('selection: can be translated', asked.button === 'Traduire', asked.button);
+
 check('no failed requests', failedRequests.length === 0, failedRequests.slice(0, 3).join(' | '));
 check('no page errors', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));
 

@@ -37,7 +37,18 @@
 }
 .fd-card * { box-sizing: border-box; font-family: inherit; }
 
-.fd-asked { font-size: 11px; letter-spacing: .06em; color: var(--fd-muted); margin-bottom: 2px; }
+.fd-asked { display: flex; align-items: center; gap: 7px; font-size: 11px; letter-spacing: .06em;
+  color: var(--fd-muted); margin-bottom: 2px; }
+.fd-askedtext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd-askedbtn { flex: none; appearance: none; background: none; cursor: pointer; color: var(--fd-accent);
+  border: 1px solid var(--fd-rule); border-radius: 999px; padding: 1px 8px; font: inherit;
+  font-family: var(--fd-sans); letter-spacing: .04em; }
+.fd-askedbtn:hover:not(:disabled) { background: var(--fd-mark); }
+.fd-askedbtn:disabled { cursor: default; opacity: .7; }
+.fd-askedsay { flex: none; appearance: none; background: none; border: 0; cursor: pointer; padding: 0;
+  display: grid; place-items: center; color: var(--fd-accent); }
+.fd-askedsay svg { width: 12px; height: 12px; fill: currentColor; display: block; }
+.fd-askedsay:hover { color: var(--fd-ink); }
 .fd-head { display: flex; align-items: center; gap: 8px; }
 .fd-word { font-family: var(--fd-serif); font-size: 27px; line-height: 1.1; font-weight: 500; }
 .fd-ipa { font-family: var(--fd-serif); font-style: italic; font-size: 13.5px; color: var(--fd-muted); }

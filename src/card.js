@@ -343,8 +343,28 @@
       return card;
     }
 
+    // The word came out of something longer. That longer thing is what the
+    // reader was looking at, so it can be heard and translated from here.
     if (data.asked && data.asked !== data.headword) {
-      card.append(el('div', 'fd-asked', `« ${data.asked} »`));
+      const row = el('div', 'fd-asked');
+      row.append(el('span', 'fd-askedtext', `« ${data.asked} »`));
+      if (data.asked.includes(' ')) {
+        const hear = el('button', 'fd-askedsay');
+        hear.innerHTML = SPEAKER;
+        hear.title = 'Écouter la phrase';
+        hear.addEventListener('click', () => speak(data.asked));
+        const whole = el('button', 'fd-askedbtn', 'Traduire');
+        whole.title = 'Traduire la phrase entière';
+        whole.addEventListener('click', async () => {
+          whole.disabled = true;
+          whole.textContent = '…';
+          const got = await ask({ type: 'sentence', text: data.asked });
+          if (got?.found) { card.replaceWith(render(got)); return; }
+          whole.textContent = got?.error === 'quota' ? 'Limite atteinte' : 'Indisponible';
+        });
+        row.append(hear, whole);
+      }
+      card.append(row);
     }
 
     const head = el('div', 'fd-head');

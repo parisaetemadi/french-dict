@@ -192,7 +192,7 @@ async function resolve(raw) {
 }
 
 // A sentence has no entry: what it needs is the other language, read aloud.
-async function sentence(text) {
+export async function sentence(text) {
   const pair = (await frenchness(text).catch(() => 1)) >= 0.5 ? 'fr|en' : 'en|fr';
   const key = `${pair} ${text.toLowerCase()}`;
   const seen = await cached(key, 't');
