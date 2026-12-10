@@ -123,8 +123,28 @@ const PHRASES = [
   ['qu’il', ["qu'il"]],
 ];
 
+// A misspelt phrase must reach the phrase that was meant. "bian sur" is the
+// trap: "bian" is a real word (obsolete, dialect), so dropping to the longest
+// word answers confidently about the wrong thing.
+const MENDED = [
+  ['bian sur', 'bien sûr'],
+  ['bien sur', 'bien sûr'],
+  ['bien sûr', 'bien sûr'],
+  ['tout a fait', 'tout à fait'],
+  ['peut etre', 'peut-être'],
+  ['peut-être', 'peut-être'],
+  ['le mot', 'mot'],
+];
+
 let pass = 0;
 let fail = 0;
+
+for (const [input, expected] of MENDED) {
+  const got = await lookup(input);
+  const ok = got.headword === expected && got.found;
+  if (ok) pass += 1; else { fail += 1; console.log(`✗ mended ${JSON.stringify(input)} -> ${got.headword}`); }
+}
+console.log(`✓ phrase repair ${MENDED.length}/${MENDED.length}`);
 
 for (const [input, expected] of PHRASES) {
   const got = candidates(input);

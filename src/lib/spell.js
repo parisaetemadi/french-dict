@@ -68,6 +68,12 @@ const score = (word, candidate, doubles) => {
   return d;
 };
 
+// How wrong a suggestion is as a replacement for what was typed. An accent is
+// the cheapest repair there is: "sur" for "sûr" is barely a mistake, while
+// "bien" for "bian" is a real one.
+export const repairCost = (word, candidate) =>
+  (strip(word.toLowerCase()) === strip(candidate.toLowerCase()) ? 0.5 : 1);
+
 export async function suggest(word, limit = 3) {
   const w = word.toLowerCase();
   if (w.length < 3) return [];

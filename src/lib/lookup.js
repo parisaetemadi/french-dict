@@ -8,7 +8,7 @@
 //   looked up again on another page
 import { lemmaOf, tableOf } from './conjugation.js';
 import { sensesOf, frenchOf, french, senses, examples, audioUrl } from './sources.js';
-import { suggest } from './spell.js';
+import { suggest, repairCost } from './spell.js';
 import { cached, remember } from './store.js';
 
 const settle = (p, fallback) => p.catch(() => fallback);
@@ -110,14 +110,76 @@ export function lookup(raw) {
 async function resolve(raw) {
   const tries = candidates(raw);
   if (!tries.length) return { error: 'empty' };
+  const asked = tries[0];
+  const phrases = tries.filter((t) => t.includes(' '));
+  const singles = tries.filter((t) => !t.includes(' '));
 
-  for (const [i, candidate] of tries.entries()) {
-    const hit = await entryFor(candidate, i === tries.length - 1);
-    if (hit.found || i === tries.length - 1) {
-      return tries[0] === candidate ? hit : { ...hit, asked: tries[0] };
+  for (const phrase of phrases) {
+    const hit = await entryFor(phrase, false);
+    if (hit.found) return phrase === asked ? hit : { ...hit, asked };
+  }
+
+  // A phrase where a word is misspelt. Falling straight through to the longest
+  // word answers about « bian » — a real but obsolete adverb — when « bien sûr »
+  // is what was meant, and nothing on the card admits the typo.
+  if (phrases.length) {
+    const fixed = await mended(phrases[phrases.length - 1]);
+    if (fixed) {
+      const hit = await entryFor(fixed, false);
+      if (hit.found) return { ...hit, asked };
+    }
+  }
+
+  for (const [i, word] of singles.entries()) {
+    const hit = await entryFor(word, i === singles.length - 1);
+    if (hit.found || i === singles.length - 1) {
+      return word === asked ? hit : { ...hit, asked };
     }
   }
   return { error: 'empty' };
+}
+
+const MENDS = 8;
+
+// Words too short for the spell checker, which needs three letters to work
+// with. Each is a bare vowel away from a real one, and they turn up in exactly
+// the phrases people mistype: "tout a fait", "ou est-il".
+const SHORT_ACCENTS = { a: ['à'], ou: ['où'], la: ['là'], ca: ['ça'], ma: ['m\u2019a'] };
+
+// Near-spellings of a whole phrase, cheapest repair first, asked for in one
+// request: whichever has a French page is the phrase that was meant.
+async function mended(phrase) {
+  const tokens = phrase.split(' ');
+  if (tokens.length < 2 || tokens.length > 4) return null;
+
+  // One alternative per word, not two: a second guess for one word pushes the
+  // combination that fixes both out of reach.
+  const perToken = await Promise.all(tokens.map(async (t) => {
+    const near = t.length < 3 ? (SHORT_ACCENTS[t] || []) : await settle(suggest(t, 1), []);
+    return [[t, 0], ...near.map((w) => [w, repairCost(t, w)])];
+  }));
+
+  let combos = [[[], 0]];
+  for (const options of perToken) {
+    combos = combos
+      .flatMap(([words, cost]) => options.map(([w, c]) => [[...words, w], cost + c]))
+      .sort((a, b) => a[1] - b[1])
+      .slice(0, 12);
+  }
+
+  // Some of these are written with a hyphen — "peut-être", "c'est-à-dire" —
+  // so each spelling is tried both ways, cheapest repair first.
+  const variants = [];
+  for (const [words] of combos) {
+    for (const joined of [words.join(' '), words.join('-')]) {
+      if (joined !== phrase && !variants.includes(joined)) variants.push(joined);
+    }
+  }
+  variants.length = Math.min(variants.length, MENDS);
+  if (!variants.length) return null;
+
+  const pages = await settle(frenchOf(variants), new Map());
+  return variants.find((v) => (pages.get(v)?.entries || []).length) || null;
 }
 
 async function entryFor(word, allowSuggestions) {
