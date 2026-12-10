@@ -61,3 +61,9 @@ async function write(k, value) {
     try { disk.remove(stale, () => { void chrome.runtime.lastError; }); } catch { /* full disk */ }
   }
 }
+
+// The user's own options, read from the same place the card writes them.
+export async function settings() {
+  if (!disk) return {};
+  return (await get('settings')).settings || {};
+}

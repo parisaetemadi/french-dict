@@ -7,9 +7,9 @@
 // - results are remembered for the life of the worker; the same word is often
 //   looked up again on another page
 import { lemmaOf, tableOf } from './conjugation.js';
-import { sensesOf, frenchOf, french, senses, examples, audioUrl } from './sources.js';
-import { suggest, repairCost } from './spell.js';
-import { cached, remember } from './store.js';
+import { sensesOf, frenchOf, french, senses, examples, audioUrl, translate } from './sources.js';
+import { suggest, repairCost, frenchness } from './spell.js';
+import { cached, remember, settings } from './store.js';
 
 const settle = (p, fallback) => p.catch(() => fallback);
 
@@ -143,7 +143,15 @@ export function lookup(raw) {
   return run;
 }
 
+// Long enough that no dictionary page could hold it; shorter than this and
+// the dictionary is asked first, since « la pomme de terre » is four words.
+const SENTENCE_WORDS = 5;
+
 async function resolve(raw) {
+  const text = String(raw).trim().replace(/\s+/g, ' ');
+  const words = text ? text.split(' ').length : 0;
+  if (words >= SENTENCE_WORDS) return sentence(text);
+
   const tries = candidates(raw);
   if (!tries.length) return { error: 'empty' };
   const asked = tries[0];
@@ -169,11 +177,41 @@ async function resolve(raw) {
 
   for (const [i, word] of singles.entries()) {
     const hit = await entryFor(word, i === singles.length - 1);
-    if (hit.found || i === singles.length - 1) {
+    if (hit.found) return word === asked ? hit : { ...hit, asked };
+    if (i === singles.length - 1) {
+      // Several words, none of them in the dictionary: translate it instead of
+      // insisting it is a word somebody misspelt.
+      if (words > 1) {
+        const whole = await sentence(text);
+        if (whole.found) return whole;
+      }
       return word === asked ? hit : { ...hit, asked };
     }
   }
   return { error: 'empty' };
+}
+
+// A sentence has no entry: what it needs is the other language, read aloud.
+async function sentence(text) {
+  const pair = (await frenchness(text).catch(() => 1)) >= 0.5 ? 'fr|en' : 'en|fr';
+  const key = `${pair} ${text.toLowerCase()}`;
+  const seen = await cached(key, 't');
+  if (seen) return seen;
+
+  const { email } = await settings().catch(() => ({}));
+  const got = await settle(translate(text, pair, email), null);
+  const [from, to] = pair.split('|');
+  const result = {
+    kind: 'sentence',
+    headword: text,
+    found: Boolean(got?.text),
+    error: got?.text ? null : (got?.error || 'failed'),
+    source: { text, lang: from },
+    target: got?.text ? { text: got.text, lang: to } : null,
+    senses: [], frenchSenses: [], suggestions: [], examples: { ...EMPTY_EX },
+  };
+  if (result.found) remember(key, result, 't');
+  return result;
 }
 
 const MENDS = 8;

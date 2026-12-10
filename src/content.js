@@ -63,7 +63,9 @@
       const text = sel?.toString().trim() ?? '';
       clear();
       const words = text.split(/\s+/).length;
-      if (!text || text.length < settings.minLen || text.length > 48 || words > 4 || !/\p{L}/u.test(text)) {
+      // A whole sentence is a fair thing to select: it gets translated
+      // rather than looked up.
+      if (!text || text.length < settings.minLen || text.length > 320 || words > 40 || !/\p{L}/u.test(text)) {
         if (!text) close();
         return;
       }

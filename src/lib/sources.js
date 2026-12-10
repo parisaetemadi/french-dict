@@ -154,3 +154,29 @@ async function onePage(word, page) {
     .map(({ fr }) => ({ fr }));
   return { items, more: page * PER_PAGE < total, total, page };
 }
+
+// Whole sentences, which no dictionary page covers.
+// - MyMemory is free and needs no key; anonymous use is capped at 5000
+//   characters a day per address, which an email in the options raises
+// - a refusal or a quota notice comes back as null, never as text that would
+//   be shown to the user as if it were a translation
+const QUOTA = /MYMEMORY WARNING|YOU USED ALL AVAILABLE FREE TRANSLATIONS|INVALID (?:EMAIL|LANGUAGE)/i;
+
+export async function translate(text, pair, email) {
+  const body = text.trim().slice(0, 480);
+  if (!body) return null;
+  const url = 'https://api.mymemory.translated.net/get'
+    + `?q=${encodeURIComponent(body)}&langpair=${encodeURIComponent(pair)}`
+    + (email ? `&de=${encodeURIComponent(email)}` : '');
+  const r = await timed(url, { headers: { Accept: 'application/json' } }).catch(() => null);
+  if (!r?.ok) return null;
+  const data = await r.json().catch(() => null);
+  const out = data?.responseData?.translatedText;
+  if (!out || QUOTA.test(out)) return { error: QUOTA.test(out || '') ? 'quota' : 'failed' };
+  // The best of the stored matches is often cleaner than the machine one.
+  const best = (data.matches || [])
+    .filter((m) => m.translation && !QUOTA.test(m.translation) && Number(m.quality) >= 70)
+    .sort((a, b) => (b.match || 0) - (a.match || 0))[0];
+  const pick = best && (best.match || 0) >= 0.98 ? best.translation : out;
+  return { text: String(pick).trim() };
+}

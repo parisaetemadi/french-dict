@@ -169,6 +169,37 @@ await admin.evaluate(() => chrome.runtime.sendMessage({ type: 'lookup', word: 'p
 const warm = Date.now() - warmStart;
 check('repeat lookup is instant', warm < 300, `${warm}ms`);
 
+// The sentence card, drawn from a fixed answer so the check does not spend
+// the day's translation allowance: two lines, one speaker each, French words
+// still clickable.
+const sentence = await admin.evaluate(() => {
+  const card = window.FD.render({
+    kind: 'sentence', headword: "Je ne veux pas avoir l'air idiot.", found: true,
+    source: { text: "Je ne veux pas avoir l'air idiot.", lang: 'fr' },
+    target: { text: "I don't want to look like an idiot.", lang: 'en' },
+    senses: [], frenchSenses: [], suggestions: [], examples: { items: [] },
+  });
+  document.body.append(card);
+  const clicks = card.querySelectorAll('.fd-click');
+  let asked = null;
+  card.addEventListener('fd-word', (e) => { asked = e.detail; });
+  clicks[clicks.length - 1].click();
+  return {
+    lines: card.querySelectorAll('.fd-line').length,
+    says: card.querySelectorAll('.fd-line .fd-say').length,
+    fr: card.querySelector('.fd-fr-line .fd-linetext')?.textContent,
+    en: card.querySelector('.fd-en-line .fd-linetext')?.textContent,
+    clickable: clicks.length,
+    asked,
+  };
+});
+check('sentence: both languages', sentence.lines === 2, `${sentence.lines} lines`);
+check('sentence: each can be read aloud', sentence.says === 2, `${sentence.says} buttons`);
+check('sentence: French kept intact', sentence.fr === "Je ne veux pas avoir l'air idiot.", sentence.fr);
+check('sentence: English translation shown', /look like an idiot/.test(sentence.en || ''), sentence.en);
+check('sentence: French words look up', sentence.asked === 'idiot', `clicked -> ${sentence.asked}`);
+check('sentence: English not clickable', sentence.clickable === 7, `${sentence.clickable} clickable`);
+
 check('no failed requests', failedRequests.length === 0, failedRequests.slice(0, 3).join(' | '));
 check('no page errors', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));
 

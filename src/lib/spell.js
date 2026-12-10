@@ -110,3 +110,21 @@ export async function suggest(word, limit = 3) {
     .slice(0, limit)
     .map(([, c]) => c);
 }
+
+// Is this French or English? Decided against the shipped word list rather
+// than by guessing from accents: a sentence may have none, and the answer
+// settles which way round to translate.
+export async function frenchness(text) {
+  const tokens = (text.toLowerCase().match(/[\p{L}'’]+/gu) || [])
+    .map((t) => t.replace(/[’]/g, "'"))
+    .filter((t) => t.length >= 2);
+  if (!tokens.length) return 1;
+
+  let known = 0;
+  for (const raw of tokens) {
+    const t = raw.replace(/^[a-z]'/, '');
+    const [words, forms] = await Promise.all([load('words', t), load('forms', t)]);
+    if ((Array.isArray(words) && words.includes(t)) || (forms && forms[t])) known += 1;
+  }
+  return known / tokens.length;
+}

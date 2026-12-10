@@ -12,7 +12,8 @@
     "https://fr.wiktionary.org/*",
     "https://tatoeba.org/*",
     "https://commons.wikimedia.org/*",
-    "https://upload.wikimedia.org/*"
+    "https://upload.wikimedia.org/*",
+    "https://api.mymemory.translated.net/*"
   ],
   "background": {
     "service_worker": "background.js",

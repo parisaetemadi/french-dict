@@ -31,13 +31,15 @@
     .sort((a, b) => (VOICE_RANK.test(b.name) ? 1 : 0) - (VOICE_RANK.test(a.name) ? 1 : 0)
       || (a.lang === 'fr-FR' ? -1 : 1));
 
-  function tts(text) {
+  function tts(text, lang = 'fr') {
     if (!window.speechSynthesis) return;
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'fr-FR';
+    u.lang = lang === 'en' ? 'en-US' : 'fr-FR';
     u.rate = rate;
-    const all = frenchVoices();
-    u.voice = all.find((v) => v.name === voicePref) || all[0] || null;
+    const all = lang === 'en'
+      ? speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang))
+      : frenchVoices();
+    u.voice = (lang === 'fr' && all.find((v) => v.name === voicePref)) || all[0] || null;
     speechSynthesis.cancel();
     speechSynthesis.speak(u);
   }
@@ -282,7 +284,49 @@
     return wrap;
   }
 
+  // A whole sentence: the two languages, each one read aloud, and every word
+  // still a word you can look up.
+  function sentenceCard(data) {
+    const card = el('div', 'fd-card');
+
+    const line = (part, cls) => {
+      const row = el('div', `fd-line ${cls}`);
+      const body = el('div', 'fd-linetext');
+      for (const piece of part.text.split(/(\s+)/)) {
+        if (!/\S/.test(piece)) { body.append(document.createTextNode(piece)); continue; }
+        const bare = piece.replace(/^[^\p{L}'’-]+|[^\p{L}'’-]+$/gu, '');
+        if (part.lang !== 'fr' || bare.length < 2) { body.append(document.createTextNode(piece)); continue; }
+        const w = el('span', 'fd-click', piece);
+        w.title = `Chercher « ${bare} »`;
+        w.addEventListener('click', () => card.dispatchEvent(
+          new CustomEvent('fd-word', { detail: bare, bubbles: true })));
+        body.append(w);
+      }
+      const say = el('button', 'fd-say');
+      say.innerHTML = SPEAKER;
+      say.title = 'Écouter';
+      say.addEventListener('click', () => tts(part.text, part.lang));
+      row.append(body, say);
+      return row;
+    };
+
+    card.append(el('div', 'fd-label', data.source.lang === 'fr' ? 'Phrase' : 'Sentence'));
+    card.append(line(data.source, data.source.lang === 'fr' ? 'fd-fr-line' : 'fd-en-line'));
+
+    if (data.target) {
+      card.append(el('div', 'fd-label', data.target.lang === 'en' ? 'En anglais' : 'En français'));
+      card.append(line(data.target, data.target.lang === 'fr' ? 'fd-fr-line' : 'fd-en-line'));
+    } else {
+      card.append(el('div', 'fd-note', data.error === 'quota'
+        ? 'Limite de traduction du jour atteinte. Ajoutez votre adresse e-mail dans les options pour en obtenir davantage.'
+        : 'Traduction indisponible pour le moment.'));
+    }
+    card.append(el('div', 'fd-foot', 'MyMemory'));
+    return card;
+  }
+
   function render(data) {
+    if (data.kind === 'sentence') return sentenceCard(data);
     const card = el('div', 'fd-card');
     const empty = !data.senses?.length && !data.frenchSenses?.length
       && !data.conjugation && !data.examples?.pending && !data.examples?.items?.length;

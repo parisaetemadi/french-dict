@@ -68,3 +68,13 @@ export const CORPUS = [
   ['peut-être', { want: 'peut-être' }],
   ["s'il vous plait", { want: "s'il vous plaît" }],
 ];
+
+// Whole sentences, which no dictionary page covers: the card translates them
+// the other way and reads either side aloud.
+export const SENTENCES = [
+  ["Je ne veux pas avoir l'air idiot.", { from: 'fr', to: 'en', says: 'idiot' }],
+  ["Tom est entouré d'une foule d'idiots.", { from: 'fr', to: 'en', says: 'Tom' }],
+  ['Where is the train station please', { from: 'en', to: 'fr', says: 'gare' }],
+  ['I would like a coffee', { from: 'en', to: 'fr', says: 'café' }],
+  ['Une phrase que personne ne connaît du tout ici.', { from: 'fr', to: 'en', quota: true }],
+];

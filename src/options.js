@@ -1,8 +1,8 @@
 // Two settings, stored under `settings` and read by the content script.
 // Settings page: two of these (voice, rate) only make sense once the browser
 // has published its voice list, which it does asynchronously.
-const fields = { instant: 'checked', minLen: 'value', lang: 'value', voice: 'value', rate: 'value' };
-const defaults = { instant: false, minLen: 2, lang: 'en', voice: '', rate: 0.95 };
+const fields = { instant: 'checked', minLen: 'value', lang: 'value', voice: 'value', rate: 'value', email: 'value' };
+const defaults = { instant: false, minLen: 2, lang: 'en', voice: '', rate: 0.95, email: '' };
 
 const SAMPLE = 'Je voudrais apprendre le français avec vous.';
 const BETTER = /premium|enhanced|neural|siri|google/i;

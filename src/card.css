@@ -175,3 +175,12 @@
   font: 500 13px/1 'FD Garamond', Garamond, Georgia, serif; cursor: pointer;
   box-shadow: 0 3px 10px -3px rgba(47, 42, 34, .4);
 }
+
+/* A whole sentence rather than a word: both languages, each read aloud. */
+.fd-line { display: flex; align-items: flex-start; gap: 10px; margin: 2px 0 14px; }
+.fd-linetext { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fd-fr-line .fd-linetext { font-family: var(--fd-serif); font-size: 18px; line-height: 1.5; color: var(--fd-ink); }
+.fd-en-line .fd-linetext { font-family: var(--fd-sans); font-size: 15px; line-height: 1.55; color: var(--fd-ink); }
+.fd-line .fd-say { flex: none; margin-top: 2px; }
+.fd-click { cursor: pointer; border-radius: 2px; padding: 0 1px; }
+.fd-click:hover { background: var(--fd-mark); }

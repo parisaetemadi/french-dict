@@ -46,6 +46,26 @@ globalThis.fetch = async (url, opts) => {
   const follows = u.includes('redirects=1');
   if (u.includes('en.wiktionary.org')) return wikiResponse(EN, titlesOf(u), follows);
   if (u.includes('fr.wiktionary.org')) return wikiResponse(FR, titlesOf(u), follows);
+  // MyMemory, from a stub: the live service allows only a few thousand
+  // characters a day, and an unknown sentence answers the way it does when
+  // that allowance is gone, so the quota path is covered too.
+  if (u.includes('mymemory')) {
+    const q = new URL(u).searchParams;
+    const key = `${q.get('langpair')} ${q.get('q')}`;
+    const table = fx('translate.json');
+    const hit = table[key];
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        responseStatus: 200,
+        responseData: { translatedText: hit
+          || 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY.' },
+        matches: [],
+      }),
+    };
+  }
+
   if (u.includes('tatoeba.org')) {
     const q = decodeURIComponent(new URL(u).searchParams.get('query'));
     const f = `tatoeba-${q}.json`;
