@@ -114,19 +114,20 @@ async function resolve(raw) {
   const phrases = tries.filter((t) => t.includes(' '));
   const singles = tries.filter((t) => !t.includes(' '));
 
-  for (const phrase of phrases) {
-    const hit = await entryFor(phrase, false);
-    if (hit.found) return phrase === asked ? hit : { ...hit, asked };
-  }
-
-  // A phrase where a word is misspelt. Falling straight through to the longest
-  // word answers about « bian » — a real but obsolete adverb — when « bien sûr »
-  // is what was meant, and nothing on the card admits the typo.
+  // Every spelling of the phrase worth trying — as typed, without its article,
+  // and the near-spellings of both — is asked for in one request. Trying them
+  // one lookup at a time was four round trips before the card could say
+  // anything, and a phrase is where a lookup was slowest.
   if (phrases.length) {
-    const fixed = await mended(phrases[phrases.length - 1]);
-    if (fixed) {
-      const hit = await entryFor(fixed, false);
-      if (hit.found) return { ...hit, asked };
+    const probe = [...phrases];
+    for (const variant of await mends(phrases[phrases.length - 1])) {
+      if (!probe.includes(variant)) probe.push(variant);
+    }
+    const pages = await settle(frenchOf(probe), new Map());
+    const winner = probe.find((v) => (pages.get(v)?.entries || []).length);
+    if (winner) {
+      const hit = await entryFor(winner, false);
+      if (hit.found) return winner === asked ? hit : { ...hit, asked };
     }
   }
 
@@ -146,11 +147,10 @@ const MENDS = 8;
 // the phrases people mistype: "tout a fait", "ou est-il".
 const SHORT_ACCENTS = { a: ['à'], ou: ['où'], la: ['là'], ca: ['ça'], ma: ['m\u2019a'] };
 
-// Near-spellings of a whole phrase, cheapest repair first, asked for in one
-// request: whichever has a French page is the phrase that was meant.
-async function mended(phrase) {
+// Near-spellings of a whole phrase, cheapest repair first.
+async function mends(phrase) {
   const tokens = phrase.split(' ');
-  if (tokens.length < 2 || tokens.length > 4) return null;
+  if (tokens.length < 2 || tokens.length > 4) return [];
 
   // One alternative per word, not two: a second guess for one word pushes the
   // combination that fixes both out of reach.
@@ -176,10 +176,7 @@ async function mended(phrase) {
     }
   }
   variants.length = Math.min(variants.length, MENDS);
-  if (!variants.length) return null;
-
-  const pages = await settle(frenchOf(variants), new Map());
-  return variants.find((v) => (pages.get(v)?.entries || []).length) || null;
+  return variants;
 }
 
 async function entryFor(word, allowSuggestions) {

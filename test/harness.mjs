@@ -16,18 +16,26 @@ const FR = pages('fr.json');
 
 const titlesOf = (u) => decodeURIComponent(u.split('titles=')[1]).split('|');
 
-const wikiResponse = (store, titles) => ({
-  ok: true,
-  status: 200,
-  json: async () => ({
-    query: {
-      pages: titles.map((title) => ({
-        title,
-        ...(store[title] ? { revisions: [{ slots: { main: { content: store[title] } } }] } : {}),
-      })),
-    },
-  }),
-});
+// The real API is asked with redirects=1, so a title that holds nothing but
+// "#REDIRECT [[x]]" comes back as x's content with a redirects entry saying so.
+// French Wiktionary writes its locutions with a typographic apostrophe and
+// redirects the straight-apostrophe spelling to them, so the fixtures have to
+// behave the same way or that whole class of word goes untested.
+const REDIRECT = /^\s*#(?:REDIRECT|REDIRECTION)\s*\[\[([^\]|#]+)/i;
+
+const wikiResponse = (store, titles, follow) => {
+  const redirects = [];
+  const pages = titles.map((asked) => {
+    let title = asked;
+    const hop = follow ? REDIRECT.exec(store[title] || '') : null;
+    if (hop) {
+      title = hop[1].trim();
+      redirects.push({ from: asked, to: title });
+    }
+    return { title, ...(store[title] ? { revisions: [{ slots: { main: { content: store[title] } } }] } : {}) };
+  });
+  return { ok: true, status: 200, json: async () => ({ query: { pages, redirects } }) };
+};
 
 globalThis.chrome = { runtime: { getURL: (p) => `${root}src/${p}` } };
 
@@ -35,8 +43,9 @@ const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, opts) => {
   const u = String(url);
   if (u.startsWith('http') && live) return realFetch(u, opts);
-  if (u.includes('en.wiktionary.org')) return wikiResponse(EN, titlesOf(u));
-  if (u.includes('fr.wiktionary.org')) return wikiResponse(FR, titlesOf(u));
+  const follows = u.includes('redirects=1');
+  if (u.includes('en.wiktionary.org')) return wikiResponse(EN, titlesOf(u), follows);
+  if (u.includes('fr.wiktionary.org')) return wikiResponse(FR, titlesOf(u), follows);
   if (u.includes('tatoeba.org')) {
     const q = decodeURIComponent(new URL(u).searchParams.get('query'));
     const f = `tatoeba-${q}.json`;

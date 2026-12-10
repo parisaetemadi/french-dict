@@ -36,7 +36,7 @@ async function wikiPages(host, titles, attempt = 0) {
 
 async function fetchPages(host, titles, attempt) {
   const url = `https://${host}/w/api.php?action=query&format=json&formatversion=2`
-    + `&prop=revisions&rvprop=content&rvslots=main&origin=*`
+    + `&prop=revisions&rvprop=content&rvslots=main&origin=*&redirects=1`
     + `&titles=${titles.map(encodeURIComponent).join('%7C')}`;
   const r = await timed(url, { headers: { 'Api-User-Agent': UA } });
   if (r.status === 429 || r.status === 503) {
@@ -48,11 +48,18 @@ async function fetchPages(host, titles, attempt) {
 
   const body = await r.json().catch(() => null);
   const out = new Map();
-  // MediaWiki may normalise a title (case, spacing); map the answer back to
-  // what was asked for, so a caller always finds what it requested.
+  // A title can be rewritten twice before it names a page: normalised (case,
+  // spacing), then followed through a redirect. French Wiktionary writes its
+  // locutions with a typographic apostrophe, so « à tout à l'heure » is a
+  // 29-byte redirect to « à tout à l’heure » — asking without following it
+  // gives a page with no French section at all. Each answer is mapped back to
+  // the title the caller asked for.
   const asked = new Map(titles.map((t) => [t.toLowerCase(), t]));
   for (const n of body?.query?.normalized || []) {
     asked.set(n.to.toLowerCase(), asked.get(n.from.toLowerCase()) ?? n.from);
+  }
+  for (const r of body?.query?.redirects || []) {
+    asked.set(r.to.toLowerCase(), asked.get(r.from.toLowerCase()) ?? r.from);
   }
   for (const page of body?.query?.pages || []) {
     const content = page?.revisions?.[0]?.slots?.main?.content;

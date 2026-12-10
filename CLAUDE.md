@@ -45,3 +45,12 @@ existing one without a CLAUDE.md? Add it.
   bar chart, a diagram. Never a wall of prose or a stack of tables.
 - **A visual only when it helps** - a number that moved, a before/after, a comparison.
   Nothing to show: give the answer and stop.
+
+## Testing this extension
+- Three suites, all must pass: `node test/lookup.test.mjs` (92 checks on ten
+  words in depth), `node test/corpus.test.mjs` (50 words and phrases, right
+  answer or nothing), `node test/e2e.mjs` (the real extension in Chromium).
+- Fixtures are real Wiktionary pages. New case? Add it to `test/corpus.mjs`,
+  capture the pages it needs, and keep the corpus at 50/50.
+- Wiktionary rate-limits this container's IP. `fr=0` on a word that plainly
+  has a page means 429, not a bug — check with one `curl` before chasing it.

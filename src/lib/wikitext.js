@@ -108,14 +108,34 @@ export function pronunciation(frWikitextFr) {
 // Its sections are "=== {{S|nom|fr}} ===" and its definitions are "# " lines
 // with domain labels like {{fruits|fr}}. Parsed separately from the English
 // side because the two wikis share almost no markup conventions.
-const FR_POS = {
-  nom: 'Nom', 'nom propre': 'Nom propre', 'nom commun': 'Nom', verbe: 'Verbe',
-  adjectif: 'Adjectif', 'adjectif qualificatif': 'Adjectif', adverbe: 'Adverbe',
-  pronom: 'Pronom', préposition: 'Préposition', conjonction: 'Conjonction',
-  interjection: 'Interjection', 'article défini': 'Article', 'article indéfini': 'Article',
-  déterminant: 'Déterminant', 'adjectif numéral': 'Numéral', particule: 'Particule',
-  'flexion de verbe': 'Forme de verbe', 'forme de verbe': 'Forme de verbe',
+// French Wiktionary qualifies a part of speech freely — "pronom indéfini",
+// "adjectif numéral", "locution-phrase" — so the head word decides the label
+// and the qualifier is dropped. An exact list silently lost whole entries:
+// « quelque chose » is a "pronom indéfini" and was coming back blank.
+const FR_POS_HEADS = [
+  ['nom propre', 'Nom propre'], ['nom', 'Nom'], ['verbe', 'Verbe'],
+  ['adjectif numéral', 'Numéral'], ['adjectif', 'Adjectif'], ['adverbe', 'Adverbe'],
+  ['pronom', 'Pronom'], ['préposition', 'Préposition'], ['postposition', 'Postposition'],
+  ['conjonction', 'Conjonction'], ['interjection', 'Interjection'],
+  ['article', 'Article'], ['déterminant', 'Déterminant'], ['particule', 'Particule'],
+  ['onomatopée', 'Onomatopée'], ['locution-phrase', 'Locution'], ['locution', 'Locution'],
+  ['symbole', 'Symbole'], ['préfixe', 'Préfixe'], ['suffixe', 'Suffixe'],
+];
+
+const FR_FORMS = {
+  verbe: 'Forme de verbe', nom: 'Forme de nom', 'nom propre': 'Forme de nom propre',
+  adjectif: 'Forme d’adjectif', pronom: 'Forme de pronom', article: 'Forme d’article',
 };
+
+function frPos(raw) {
+  const name = raw.trim().toLowerCase();
+  const flex = /^(?:flexion|forme) de (.+)$/.exec(name);
+  if (flex) return FR_FORMS[flex[1].trim()] || null;
+  for (const [head, label] of FR_POS_HEADS) {
+    if (name === head || name.startsWith(`${head} `) || name.startsWith(`${head}-`)) return label;
+  }
+  return null;
+}
 
 export function cleanFr(line) {
   let t = line;
@@ -132,9 +152,12 @@ export function cleanFr(line) {
 
 export function frEntries(section) {
   const out = [];
-  const re = /\n===+ *\{\{S\|([^}|]+)(?:\|fr[^}]*)?\}\} *=+\n(.*?)(?=\n===|$)/gs;
+  // A heading can carry a footnote after the template — « pronom indéfini »
+  // on quelque chose does — so anything but an equals sign is allowed between
+  // the template and the closing rule.
+  const re = /\n===+ *\{\{S\|([^}|]+)(?:\|fr[^}]*)?\}\}[^=\n]*=+\n(.*?)(?=\n===|$)/gs;
   for (const sec of section.matchAll(re)) {
-    const pos = FR_POS[sec[1].trim().toLowerCase()];
+    const pos = frPos(sec[1]);
     if (!pos) continue;
     const senses = [];
     for (const line of sec[2].split('\n')) {
