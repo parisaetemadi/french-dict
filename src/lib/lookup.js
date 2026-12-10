@@ -15,6 +15,30 @@ const settle = (p, fallback) => p.catch(() => fallback);
 
 const EMPTY_EX = { items: [], more: false, total: 0, page: 1 };
 
+const SHOWN = 12;
+
+// The sentences Wiktionary prints under its own definitions, shortest first,
+// and only the ones that actually use the word.
+function pageExamples(pages, word) {
+  // Match on the longest word, minus its ending, accents and apostrophes, so
+  // « s'il vous plaît » is matched on "plai" and « aujourd’hui » on "aujourd".
+  const plain = (t) => t.toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[\u2019\u02bc']/g, '');
+  const longest = plain(word).split(/[\s-]+/).sort((a, b) => b.length - a.length)[0] || '';
+  const stem = longest.slice(0, Math.max(4, longest.length - 3));
+  const seen = new Set();
+  const out = [];
+  for (const page of pages) {
+    for (const ex of page?.examples || []) {
+      const key = ex.fr.toLowerCase();
+      if (seen.has(key) || !plain(ex.fr).includes(stem)) continue;
+      seen.add(key);
+      out.push(ex);
+    }
+  }
+  return out.slice(0, SHOWN);
+}
+
 // Tatoeba stems its search, but a rare form can still return nothing worth
 // showing; the infinitive always has sentences. Shared by the lookup and by
 // the card's own request for the first page.
@@ -215,7 +239,7 @@ async function entryFor(word, allowSuggestions) {
     settle(sensesOf(titles), new Map()),
     verb ? settle(tableOf(verb), null) : null,
   ]);
-  const NO_FR = { ipa: null, audio: null, entries: [] };
+  const NO_FR = { ipa: null, audio: null, entries: [], examples: [] };
   const NO_EN = { entries: [], ipa: null };
   const p = frPages.get(word) || NO_FR;
   const own = enPages.get(word) || NO_EN;
@@ -253,6 +277,7 @@ async function entryFor(word, allowSuggestions) {
   const pointsAtVerbForm = pointer ? Boolean(await lemmaOf(pointer.base)) : false;
   let baseLabel = null;
   let baseWord = null;
+  let basePage = null;
   if (pointer && !pointsAtVerbForm) {
     baseWord = pointer.base;
     baseLabel = pointer.label;
@@ -260,6 +285,7 @@ async function entryFor(word, allowSuggestions) {
       settle(french(pointer.base), NO_FR),
       settle(senses(pointer.base), NO_EN),
     ]);
+    basePage = baseFr;
     const tag = (e) => ({ ...e, pos: `${e.pos} — ${pointer.base}` });
     allFrench = [...baseFr.entries.map(tag), ...allFrench];
     sense = { ...sense, entries: [...baseEn.entries.map(tag), ...sense.entries] };
@@ -277,7 +303,13 @@ async function entryFor(word, allowSuggestions) {
 
   // Nothing was found, so the card has no shape yet: whether it shows
   // sentences and a star or a list of guesses depends on what Tatoeba says.
-  const exs = found ? { ...EMPTY_EX, word, pending: true } : await sentences;
+  // The French page illustrates its own senses, so those sentences are on the
+  // card the instant it opens — no request of their own. Tatoeba's arrive
+  // afterwards and are added to them.
+  const onPage = pageExamples([p, frPages.get(verb), basePage], word);
+  const exs = found
+    ? { items: onPage, more: false, total: onPage.length, page: 1, word, pending: true }
+    : await sentences;
   const suggestions = found || !allowSuggestions ? [] : await settle(suggest(word), []);
 
   const result = {

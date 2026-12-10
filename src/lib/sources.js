@@ -4,7 +4,7 @@
 // - tatoeba                 → paged real-world French sentences, no translation:
 //                             reading them unaided is the point
 // Everything is fetched from the service worker, so host_permissions cover CORS.
-import { frSection, entries, pronunciation, ipaFromEnglish, frEntries } from './wikitext.js';
+import { frSection, entries, pronunciation, ipaFromEnglish, frEntries, frExamples } from './wikitext.js';
 
 const UA = 'french-dict (chrome extension)';
 const TIMEOUT = 8000;
@@ -107,8 +107,8 @@ export async function frenchOf(words) {
 
 function readFrench(wiki) {
   const fr = frSection(wiki, 'fr');
-  if (!fr) return { ipa: null, audio: null, entries: [] };
-  return { ...pronunciation(fr), entries: frEntries(fr) };
+  if (!fr) return { ipa: null, audio: null, entries: [], examples: [] };
+  return { ...pronunciation(fr), entries: frEntries(fr), examples: frExamples(fr) };
 }
 
 const PER_PAGE = 10;

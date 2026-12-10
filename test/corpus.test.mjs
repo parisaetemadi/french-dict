@@ -27,6 +27,9 @@ for (const [input, spec] of CORPUS) {
     }
   }
   if (spec.conj && !d.conjugation) reasons.push('no conjugation table');
+  // Sentences must be on the card the moment it opens, taken from the page
+  // that was fetched for the definitions — not after a second request.
+  if (spec.want && !d.examples?.items?.length) reasons.push('no sentences without a second request');
 
   if (reasons.length) bad.push([input, reasons.join('; ')]);
   else pass += 1;

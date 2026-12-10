@@ -169,3 +169,55 @@ export function frEntries(section) {
   }
   return out;
 }
+
+// Sentences that come free with the page.
+// - fr.wiktionary illustrates most senses with {{exemple|lang=fr|…}}, so the
+//   card can show sentences the moment it opens instead of waiting on Tatoeba
+// - templates nest, so the block is read by counting braces rather than with
+//   a regex, and only the first unnamed parameter is the sentence itself
+// - same shape as Tatoeba's: shortest first, nothing too short to be useful
+function closingBrace(text, open) {
+  let depth = 0;
+  for (let i = open; i < text.length - 1; i += 1) {
+    if (text[i] === '{' && text[i + 1] === '{') { depth += 1; i += 1; } else if (text[i] === '}' && text[i + 1] === '}') {
+      depth -= 1;
+      if (depth === 0) return i;
+      i += 1;
+    }
+  }
+  return -1;
+}
+
+function topLevelParts(body) {
+  const parts = [];
+  let depth = 0;
+  let last = 0;
+  for (let i = 0; i < body.length; i += 1) {
+    const two = body.slice(i, i + 2);
+    if (two === '{{' || two === '[[') { depth += 1; i += 1; } else if (two === '}}' || two === ']]') { depth -= 1; i += 1; } else if (body[i] === '|' && depth === 0) {
+      parts.push(body.slice(last, i));
+      last = i + 1;
+    }
+  }
+  parts.push(body.slice(last));
+  return parts;
+}
+
+export function frExamples(section) {
+  const seen = new Set();
+  const out = [];
+  for (let i = section.indexOf('{{exemple'); i !== -1; i = section.indexOf('{{exemple', i + 1)) {
+    const end = closingBrace(section, i);
+    if (end === -1) continue;
+    const body = section.slice(i + 2, end);
+    const [, ...params] = topLevelParts(body);
+    const raw = params.find((x) => x.trim() && !/^\s*[a-zà-ÿ_-]+\s*=/i.test(x));
+    if (!raw) continue;
+    const fr = cleanFr(raw.replace(/\n/g, ' '));
+    const key = fr.toLowerCase();
+    if (fr.split(' ').length < 5 || fr.length > 220 || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ fr });
+  }
+  return out.sort((a, b) => a.fr.split(' ').length - b.fr.split(' ').length || a.fr.length - b.fr.length);
+}

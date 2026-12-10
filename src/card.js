@@ -154,8 +154,12 @@
     wrap.append(el('div', 'fd-label', 'Exemples'));
     const list = el('div');
 
+    const shown = new Set();
     const add = (items) => {
       for (const x of items) {
+        const key = x.fr.toLowerCase().replace(/[^\p{L}]/gu, '');
+        if (shown.has(key)) continue;
+        shown.add(key);
         const p = el('div', 'fd-ex');
         p.title = 'Écouter';
         const fr = el('div', 'fd-fr');
@@ -208,14 +212,18 @@
     // The definitions do not wait for Tatoeba, so the first page of sentences
     // usually arrives a moment after the card is already on screen.
     if (data.examples.pending) {
-      const waiting = el('div', 'fd-empty', '…');
-      list.append(waiting);
+      // Wiktionary's own sentences are already on screen; Tatoeba's join them.
+      const waiting = data.examples.items.length ? null : el('div', 'fd-empty', '…');
+      if (waiting) list.append(waiting);
       ask({ type: 'examples', word: source, page: 1 }).then((got) => {
-        waiting.remove();
+        waiting?.remove();
         const items = got?.items || [];
-        if (!items.length) { list.append(el('div', 'fd-empty', 'Aucun exemple trouvé.')); return; }
+        if (!items.length && !list.querySelector('.fd-ex')) {
+          list.append(el('div', 'fd-empty', 'Aucun exemple trouvé.'));
+          return;
+        }
         source = got.word || source;
-        data.examples.total = got.total;
+        data.examples.total = (got.total || 0) + data.examples.items.length;
         add(items);
         setCount();
         if (got.more) foot.prepend(more);
