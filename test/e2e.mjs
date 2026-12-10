@@ -101,7 +101,9 @@ for (const word of WORDS) {
   } else {
     if (state.senses === 0) retries.push(word);
     else needsSources(`${word}: has definitions`, true, `${state.senses} senses`);
-    check(`${word}: has examples`, state.examples > 0, `${state.examples} examples`);
+    // Sentences come from the same two services, so a refusal from either
+    // skips these rather than failing them.
+    needsSources(`${word}: has examples`, state.examples > 0, `${state.examples} examples`);
     check(`${word}: no English in examples`, state.english === 0);
     if (word === 'mangeais' || word === 'Recommandé') {
       // every mood, not just the one on screen
@@ -126,7 +128,7 @@ for (const word of WORDS) {
     await page.click('.fd-more .fd-btn');
     await page.waitForTimeout(4000);
     const after = await page.$$eval('.fd-ex', (n) => n.length);
-    check(`${word}: more examples appends`, after > before, `${before} → ${after}`);
+    needsSources(`${word}: more examples appends`, after > before, `${before} → ${after}`);
   }
 
   await page.keyboard.press('Escape');

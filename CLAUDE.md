@@ -54,3 +54,12 @@ existing one without a CLAUDE.md? Add it.
   capture the pages it needs, and keep the corpus at 50/50.
 - Wiktionary rate-limits this container's IP. `fr=0` on a word that plainly
   has a page means 429, not a bug — check with one `curl` before chasing it.
+
+## Before publishing
+- `node scripts/preflight.mjs` — builds `dist/littre-<version>.zip`, runs all
+  three suites and checks the manifest, icons, permissions and package. It must
+  say **Ready**. If it notes the sources were rate-limited, some checks were
+  skipped: run it again later before trusting a green result.
+- `RELEASE.md` has the steps only a person can do (store listing, screenshots,
+  privacy policy URL, permission justifications). `PRIVACY.md` is the policy
+  the listing has to link to.
