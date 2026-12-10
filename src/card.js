@@ -369,6 +369,14 @@
 
     const head = el('div', 'fd-head');
     head.append(el('div', 'fd-word', data.headword));
+    // Gender decides un or une, so it is read before any definition is.
+    const ARTICLE = { féminin: 'une', masculin: 'un', 'masculin et féminin': 'un · une',
+      'féminin pluriel': 'des', 'masculin pluriel': 'des', neutre: '' };
+    if (data.gender && ARTICLE[data.gender]) {
+      const tag = el('div', 'fd-genre', ARTICLE[data.gender]);
+      tag.title = data.gender;
+      head.append(tag);
+    }
     if (data.ipa) head.append(el('div', 'fd-ipa', `\\${data.ipa}\\`));
     head.append(el('div', 'fd-spacer'));
 
@@ -403,7 +411,14 @@
         return;
       }
       for (const entry of list) {
-        sensesBox.append(el('div', 'fd-pos', entry.pos));
+        const head = el('div', 'fd-pos', entry.pos);
+        // A noun's gender is what tells you whether to write un or une.
+        // Only when it disagrees with the one beside the headword, which has
+        // already been read by the time the eye gets here.
+        if (entry.gender && entry.gender !== data.gender) {
+          head.append(el('span', 'fd-gender', entry.gender));
+        }
+        sensesBox.append(head);
         const ul = el('ul', 'fd-senses');
         for (const sense of entry.senses.slice(0, 6)) {
           const li = el('li', null, sense.gloss);

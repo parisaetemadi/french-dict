@@ -85,7 +85,7 @@ export function entries(frWikitext) {
         }
       }
     }
-    if (senses.length) out.push({ pos, senses });
+    if (senses.length) out.push({ pos, senses, ...(genderOf(sec[2]) ? { gender: genderOf(sec[2]) } : {}) });
   }
   return out;
 }
@@ -150,6 +150,25 @@ export function cleanFr(line) {
   return t.replace(/\s{2,}/g, ' ').replace(/\(\s*\)/g, '').replace(/\s+([,.;])/g, '$1').trim();
 }
 
+// « chance » is feminine, « chien » masculine: the page says so with a bare
+// {{f}} or {{m}} on the headword line, which is the line nobody was reading.
+const GENDERS = {
+  f: 'féminin', m: 'masculin', mf: 'masculin et féminin', n: 'neutre',
+  fp: 'féminin pluriel', mp: 'masculin pluriel',
+  fplur: 'féminin pluriel', mplur: 'masculin pluriel',
+};
+
+function genderOf(body) {
+  for (const line of body.split('\n')) {
+    if (!line.startsWith("'''")) continue;
+    for (const [, tag] of line.matchAll(/\{\{([a-z]+)\}\}/g)) {
+      if (GENDERS[tag]) return GENDERS[tag];
+    }
+    return null;
+  }
+  return null;
+}
+
 export function frEntries(section) {
   const out = [];
   // A heading can carry a footnote after the template — « pronom indéfini »
@@ -165,7 +184,7 @@ export function frEntries(section) {
       const gloss = cleanFr(line.slice(2));
       if (gloss) senses.push({ gloss, examples: [] });
     }
-    if (senses.length) out.push({ pos, senses });
+    if (senses.length) out.push({ pos, senses, ...(genderOf(sec[2]) ? { gender: genderOf(sec[2]) } : {}) });
   }
   return out;
 }

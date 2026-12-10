@@ -12,14 +12,14 @@ export const CORPUS = [
   ['écrire', { want: 'écrire', conj: true }],
   ['être', { want: 'être', conj: true }],
   ['avoir', { want: 'avoir', conj: true }],
-  ['chien', { want: 'chien' }],
-  ['maison', { want: 'maison' }],
+  ['chien', { want: 'chien', gender: 'masculin' }],
+  ['maison', { want: 'maison', gender: 'féminin' }],
   ['bonjour', { want: 'bonjour' }],
   ['beau', { want: 'beau' }],
   ['vite', { want: 'vite' }],
   ['heureusement', { want: 'heureusement' }],
   ['souvenir', { want: 'souvenir' }],
-  ['pomme', { want: 'pomme' }],
+  ['pomme', { want: 'pomme', gender: 'féminin' }],
   ['aujourd’hui', { want: 'aujourd’hui' }],
 
   // inflected forms
@@ -40,7 +40,7 @@ export const CORPUS = [
 
   // phrases: article dropped, or the phrase has a page of its own
   ['le mot', { want: 'mot' }],
-  ['les enfants', { want: 'enfants' }],
+  ['les enfants', { want: 'enfants', gender: 'masculin et féminin' }],
   ['la pomme de terre', { want: 'pomme de terre' }],
   ['pomme de terre', { want: 'pomme de terre' }],
   ['je mangeais', { want: 'mangeais', conj: true }],

@@ -49,7 +49,8 @@
   display: grid; place-items: center; color: var(--fd-accent); }
 .fd-askedsay svg { width: 12px; height: 12px; fill: currentColor; display: block; }
 .fd-askedsay:hover { color: var(--fd-ink); }
-.fd-head { display: flex; align-items: center; gap: 8px; }
+/* a long headword must not push the buttons off the edge */
+.fd-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .fd-word { font-family: var(--fd-serif); font-size: 27px; line-height: 1.1; font-weight: 500; }
 .fd-ipa { font-family: var(--fd-serif); font-style: italic; font-size: 13.5px; color: var(--fd-muted); }
 .fd-spacer { flex: 1; }
@@ -195,3 +196,15 @@
 .fd-line .fd-say { flex: none; margin-top: 2px; }
 .fd-click { cursor: pointer; border-radius: 2px; padding: 0 1px; }
 .fd-click:hover { background: var(--fd-mark); }
+
+/* The article the word takes, beside the headword: une chance, un chien */
+.fd-genre {
+  flex: none; align-self: center; margin-left: 8px;
+  font-family: var(--fd-sans); font-size: 11px; letter-spacing: .06em;
+  color: var(--fd-accent); background: var(--fd-mark);
+  border-radius: 999px; padding: 2px 8px; white-space: nowrap;
+}
+
+/* A sense whose gender differs from the headword's */
+.fd-gender { margin-left: 7px; color: var(--fd-accent); letter-spacing: .04em; text-transform: none; font-style: italic; }
+.fd-gender::before { content: '· '; color: var(--fd-rule); font-style: normal; }

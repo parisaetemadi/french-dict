@@ -67,9 +67,13 @@ for (const word of WORDS) {
 
   await page.click('.fd-pill');
   const t0 = Date.now();
+  // The sentences arrive after the definitions now, so a settled card is one
+  // that has its examples, or has said it has none.
   const settled = await page.waitForFunction(() => {
     const c = document.querySelector('.fd-card');
-    return c && c.textContent.trim() !== '…';
+    if (!c || c.textContent.trim() === '…') return false;
+    if (c.querySelector('.fd-guess') || c.querySelector('.fd-note')) return true;
+    return Boolean(c.querySelector('.fd-ex') || c.querySelector('.fd-empty'));
   }, null, { timeout: 30000 }).then(() => true, () => false);
   check(`${word}: card settles`, settled, settled ? `${Date.now() - t0}ms` : 'still loading after 30s');
   if (!settled) continue;
@@ -219,6 +223,30 @@ const asked = await admin.evaluate(async () => {
 check('selection: whole phrase kept', asked.text === '« la ville est belle »', asked.text);
 check('selection: can be heard', asked.hear);
 check('selection: can be translated', asked.button === 'Traduire', asked.button);
+
+// Gender is read before any definition, so it sits beside the headword as
+// the article the word takes, and the head must still fit the popup.
+const gendered = await admin.evaluate(() => {
+  const out = {};
+  for (const [word, gender, key] of [['chance', 'féminin', 'f'], ['chien', 'masculin', 'm'],
+    ['circonscription', 'féminin', 'long']]) {
+    const card = window.FD.render({
+      headword: word, ipa: 'ʃɑ̃s', found: true, gender, senses: [],
+      frenchSenses: [{ pos: 'Nom', gender, senses: [{ gloss: 'Une chose.', examples: [] }] }],
+      suggestions: [], examples: { items: [], more: false, total: 0 },
+    });
+    document.body.append(card);
+    const head = card.querySelector('.fd-head');
+    out[key] = { tag: card.querySelector('.fd-genre')?.textContent,
+      fits: head.scrollWidth <= head.clientWidth + 2,
+      pos: card.querySelector('.fd-pos')?.textContent };
+  }
+  return out;
+});
+check('feminine noun says une', gendered.f.tag === 'une', gendered.f.tag);
+check('masculine noun says un', gendered.m.tag === 'un', gendered.m.tag);
+check('gender is not repeated below', gendered.f.pos === 'Nom', gendered.f.pos);
+check('head fits with a long word', gendered.long.fits);
 
 check('no failed requests', failedRequests.length === 0, failedRequests.slice(0, 3).join(' | '));
 check('no page errors', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));

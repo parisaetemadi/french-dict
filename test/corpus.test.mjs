@@ -27,6 +27,7 @@ for (const [input, spec] of CORPUS) {
     }
   }
   if (spec.conj && !d.conjugation) reasons.push('no conjugation table');
+  if (spec.gender && d.gender !== spec.gender) reasons.push(`gender is ${d.gender || 'missing'}`);
   // Sentences must be on the card the moment it opens, taken from the page
   // that was fetched for the definitions — not after a second request.
   if (spec.want && !d.examples?.items?.length) reasons.push('no sentences without a second request');

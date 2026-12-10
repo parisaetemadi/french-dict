@@ -337,6 +337,10 @@ async function entryFor(word, allowSuggestions) {
   allSenses = withoutGrammar(allSenses);
   allFrench = withoutGrammar(allFrench);
 
+  // Gender belongs to the French word, so the English side is told about it
+  // too rather than leaving the reader to switch tabs for it.
+  const gender = allFrench.find((e) => e.gender)?.gender || null;
+
   const found = Boolean(allSenses.length || allFrench.length || conj);
 
   // Nothing was found, so the card has no shape yet: whether it shows
@@ -361,6 +365,7 @@ async function entryFor(word, allowSuggestions) {
     audio: audioUrl(p.audio),
     senses: allSenses,
     frenchSenses: allFrench,
+    gender,
     // A table is worth keeping for a participle like `recommandé`, which is
     // also an adjective and a noun. It is only noise when the word is simply
     // the feminine or plural of another word, as `claire` is of `clair`.
