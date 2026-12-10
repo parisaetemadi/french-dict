@@ -1,7 +1,19 @@
 // What a right answer looks like, for ten words chosen to cover the shapes:
 // plain verb, inflected form, noun that is also a verb form, être verb,
 // adjective, adverb, interjection, and a noun/verb pair.
-import { lookup, tableOf } from './harness.mjs';
+import { lookup, tableOf, sentencesFor, lemmaOf } from './harness.mjs';
+
+// The card gets its definitions before Tatoeba answers and fills the
+// sentences in afterwards; the checks below want the finished card, so they
+// wait for the same second step the card does.
+const settled = async (word) => {
+  const d = await lookup(word);
+  if (d.examples?.pending) {
+    const lemma = await lemmaOf(d.headword).then((l) => l?.[0] || null).catch(() => null);
+    d.examples = await sentencesFor(d.headword, lemma);
+  }
+  return d;
+};
 import { candidates } from '../src/lib/lookup.js';
 
 const has = (arr, needle) => arr.some((s) => s.toLowerCase().includes(needle));
@@ -154,7 +166,7 @@ for (const [input, expected] of PHRASES) {
 console.log(`✓ phrases       ${PHRASES.length - fail}/${PHRASES.length}`);
 
 for (const [word, checks] of CASES) {
-  const data = await lookup(word);
+  const data = await settled(word);
   const results = checks(data);
   const bad = results.filter(([, ok]) => !ok);
   pass += results.length - bad.length;

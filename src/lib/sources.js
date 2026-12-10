@@ -116,7 +116,21 @@ const PER_PAGE = 10;
 // Tatoeba pages server-side; `page` is 1-based and `more` says whether to keep
 // going. A page can come back empty once the short sentences are filtered out,
 // so up to two further pages are pulled before giving up.
-export async function examples(word, page = 1, depth = 0) {
+// The card asks for the first page of sentences a moment after a lookup has
+// already asked for it. Sharing the one request means the card's ask is
+// answered the instant the request lands, instead of starting a second one.
+const sentenceRuns = new Map();
+
+export function examples(word, page = 1) {
+  const key = `${word}|${page}`;
+  if (sentenceRuns.has(key)) return sentenceRuns.get(key);
+  const run = fetchExamples(word, page);
+  sentenceRuns.set(key, run);
+  if (sentenceRuns.size > 40) sentenceRuns.delete(sentenceRuns.keys().next().value);
+  return run;
+}
+
+async function fetchExamples(word, page = 1, depth = 0) {
   const got = await onePage(word, page);
   if (got.items.length || !got.more || depth >= 2) return got;
   const next = await examples(word, page + 1, depth + 1);

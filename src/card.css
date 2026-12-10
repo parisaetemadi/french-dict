@@ -132,7 +132,7 @@
   transition: background .12s;
 }
 .fd-ex:hover { background: rgba(123, 90, 44, .07); }
-.fd-ex .fd-fr { flex: 1; font-family: var(--fd-serif); font-size: 15.5px; line-height: 1.45; }
+.fd-ex .fd-fr { flex: 1; min-width: 0; overflow-wrap: anywhere; font-family: var(--fd-serif); font-size: 15.5px; line-height: 1.45; }
 .fd-ex b { background: var(--fd-mark); border-radius: 2px; padding: 0 2px; font-weight: inherit; }
 .fd-exsay { flex: none; display: grid; place-items: center; color: transparent; transition: color .12s; }
 .fd-exsay svg { width: 11px; height: 11px; fill: currentColor; display: block; }

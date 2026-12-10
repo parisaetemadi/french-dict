@@ -13,6 +13,18 @@ import { cached, remember } from './store.js';
 
 const settle = (p, fallback) => p.catch(() => fallback);
 
+const EMPTY_EX = { items: [], more: false, total: 0, page: 1 };
+
+// Tatoeba stems its search, but a rare form can still return nothing worth
+// showing; the infinitive always has sentences. Shared by the lookup and by
+// the card's own request for the first page.
+export async function sentencesFor(word, lemma) {
+  const own = await settle(examples(word, 1), EMPTY_EX);
+  if (own.items.length || !lemma || lemma === word) return { ...own, word };
+  const fromLemma = await settle(examples(lemma, 1), null);
+  return fromLemma?.items.length ? { ...fromLemma, word: lemma } : { ...own, word };
+}
+
 // Same idea on the English side, used when fr.wiktionary could not be reached.
 const NON_VERB_EN = /^(Noun|Adjective|Adverb|Pronoun|Preposition|Conjunction|Interjection|Determiner|Numeral|Article|Proper noun)/;
 
@@ -192,10 +204,15 @@ async function entryFor(word, allowSuggestions) {
   // two hosts answer in parallel. Deciding first and fetching after cost three
   // round trips in series for no better answer.
   const titles = verb && verb !== word ? [word, verb] : [word];
-  const [frPages, enPages, ex, conj] = await Promise.all([
+  // The sentences are asked for now but not waited for: Tatoeba takes about
+  // three times as long as Wiktionary, and the definitions, pronunciation and
+  // conjugation are the whole card as far as the eye is concerned. The card
+  // asks for the sentences itself and drops them in when they land — on the
+  // very request started here, not a second one.
+  const sentences = settle(sentencesFor(word, verb), EMPTY_EX);
+  const [frPages, enPages, conj] = await Promise.all([
     settle(frenchOf(titles), new Map()),
     settle(sensesOf(titles), new Map()),
-    settle(examples(word, 1), { items: [], more: false, total: 0 }),
     verb ? settle(tableOf(verb), null) : null,
   ]);
   const NO_FR = { ipa: null, audio: null, entries: [] };
@@ -250,13 +267,6 @@ async function entryFor(word, allowSuggestions) {
 
   let allSenses = sense.entries;
 
-  // Tatoeba stems its search, but a rare form can still return nothing worth
-  // showing; the infinitive always has sentences.
-  let exs = { ...ex, word };
-  if (!exs.items.length && verb && verb !== word) {
-    const fromLemma = await settle(examples(verb, 1), null);
-    if (fromLemma?.items.length) exs = { ...fromLemma, word: verb };
-  }
 
   // Grammar-only lines never earn their space: the note above and the
   // conjugation table below already say it, and say it better.
@@ -264,6 +274,10 @@ async function entryFor(word, allowSuggestions) {
   allFrench = withoutGrammar(allFrench);
 
   const found = Boolean(allSenses.length || allFrench.length || conj);
+
+  // Nothing was found, so the card has no shape yet: whether it shows
+  // sentences and a star or a list of guesses depends on what Tatoeba says.
+  const exs = found ? { ...EMPTY_EX, word, pending: true } : await sentences;
   const suggestions = found || !allowSuggestions ? [] : await settle(suggest(word), []);
 
   const result = {

@@ -7,8 +7,9 @@
 <link rel="stylesheet" href="card.css">
 <style>
   /* Popup chrome only; the entry itself is the same card the page shows. */
-  body { margin: 0; width: 392px; background: var(--fd-paper); font-family: var(--fd-sans); }
-  .fd-card { position: static; width: 100%; max-height: none; border: 0; box-shadow: none; border-radius: 0; padding: 14px 20px 16px; }
+  body { margin: 0; width: 332px; background: var(--fd-paper); font-family: var(--fd-sans); }
+  /* the example rows bleed 6px either side for their hover strip */
+  .fd-card { position: static; width: 100%; overflow-x: clip; max-height: none; border: 0; box-shadow: none; border-radius: 0; padding: 14px 20px 16px; }
   header { padding: 16px 18px 14px; border-bottom: 1px solid var(--fd-rule); }
   .box {
     display: flex; align-items: center; gap: 9px;

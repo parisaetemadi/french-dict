@@ -169,9 +169,8 @@
     };
 
     let page = data.examples.page || 1;
-    const source = data.examples.word || data.headword;
+    let source = data.examples.word || data.headword;
     add(data.examples.items);
-    if (!data.examples.items.length) list.append(el('div', 'fd-empty', 'Aucun exemple trouvé.'));
 
     const foot = el('div', 'fd-more');
     const more = el('button', 'fd-btn', "Plus d'exemples");
@@ -205,6 +204,25 @@
     if (data.examples.more) foot.append(more);
     foot.append(count);
     wrap.append(list, foot);
+
+    // The definitions do not wait for Tatoeba, so the first page of sentences
+    // usually arrives a moment after the card is already on screen.
+    if (data.examples.pending) {
+      const waiting = el('div', 'fd-empty', '…');
+      list.append(waiting);
+      ask({ type: 'examples', word: source, page: 1 }).then((got) => {
+        waiting.remove();
+        const items = got?.items || [];
+        if (!items.length) { list.append(el('div', 'fd-empty', 'Aucun exemple trouvé.')); return; }
+        source = got.word || source;
+        data.examples.total = got.total;
+        add(items);
+        setCount();
+        if (got.more) foot.prepend(more);
+      });
+    } else if (!data.examples.items.length) {
+      list.append(el('div', 'fd-empty', 'Aucun exemple trouvé.'));
+    }
     return wrap;
   }
 
@@ -259,7 +277,7 @@
   function render(data) {
     const card = el('div', 'fd-card');
     const empty = !data.senses?.length && !data.frenchSenses?.length
-      && !data.conjugation && !data.examples?.items?.length;
+      && !data.conjugation && !data.examples?.pending && !data.examples?.items?.length;
     if (data.error || empty) {
       card.append(el('div', 'fd-word', data.asked || data.headword || '—'));
       const list = data.suggestions || [];

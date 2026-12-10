@@ -14,7 +14,8 @@ const INDEX = 'fd:index';
 const mem = new Map();
 const disk = globalThis.chrome?.storage?.local ?? null;
 
-const key = (word) => `fd:w:${word}`;
+// 'w' holds a finished entry, 'x' the sentences that go with it.
+const key = (word, ns) => `fd:${ns}:${word}`;
 
 const get = (k) => new Promise((res) => {
   try {
@@ -28,34 +29,35 @@ const set = (obj) => new Promise((res) => {
   } catch { res(); }
 });
 
-export async function cached(word) {
-  if (mem.has(word)) return mem.get(word);
+export async function cached(word, ns = 'w') {
+  const k = key(word, ns);
+  if (mem.has(k)) return mem.get(k);
   if (!disk) return null;
-  const row = (await get(key(word)))[key(word)];
+  const row = (await get(k))[k];
   if (!row || Date.now() - row.t > TTL) return null;
-  keepInMemory(word, row.v);
+  keepInMemory(k, row.v);
   return row.v;
 }
 
-export function remember(word, value) {
-  keepInMemory(word, value);
+export function remember(word, value, ns = 'w') {
+  keepInMemory(key(word, ns), value);
   if (!disk) return;
-  void write(word, value);
+  void write(key(word, ns), value);
 }
 
-function keepInMemory(word, value) {
+function keepInMemory(k, value) {
   if (mem.size >= MEM) mem.delete(mem.keys().next().value);
-  mem.set(word, value);
+  mem.set(k, value);
 }
 
 // The index is the eviction order, oldest first. A word looked up again moves
 // to the end, so the words actually in use are the ones that survive.
-async function write(word, value) {
-  const index = ((await get(INDEX))[INDEX] || []).filter((w) => w !== word);
-  index.push(word);
+async function write(k, value) {
+  const index = ((await get(INDEX))[INDEX] || []).filter((w) => w !== k);
+  index.push(k);
   const stale = index.splice(0, Math.max(0, index.length - CAP));
-  await set({ [key(word)]: { t: Date.now(), v: value }, [INDEX]: index });
+  await set({ [k]: { t: Date.now(), v: value }, [INDEX]: index });
   if (stale.length) {
-    try { disk.remove(stale.map(key), () => { void chrome.runtime.lastError; }); } catch { /* full disk */ }
+    try { disk.remove(stale, () => { void chrome.runtime.lastError; }); } catch { /* full disk */ }
   }
 }

@@ -57,5 +57,5 @@ globalThis.fetch = async (url, opts) => {
   return { ok: true, status: 200, json: async () => JSON.parse(readFileSync(path, 'utf8')) };
 };
 
-export const { lookup } = await import(`${root}src/lib/lookup.js`);
+export const { lookup, sentencesFor } = await import(`${root}src/lib/lookup.js`);
 export const { tableOf, lemmaOf } = await import(`${root}src/lib/conjugation.js`);
