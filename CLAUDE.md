@@ -63,3 +63,11 @@ existing one without a CLAUDE.md? Add it.
 - `RELEASE.md` has the steps only a person can do (store listing, screenshots,
   privacy policy URL, permission justifications). `PRIVACY.md` is the policy
   the listing has to link to.
+
+## Misspellings
+- `node test/typos.test.mjs` bends 86 everyday words the five ways fingers bend
+  them and checks each lands on the word it came from, or offers it: over 1000
+  cases, generated, not hand-picked. Every change to `src/lib/spell.js` has to
+  be measured by it, not by one word that looked right.
+- A bend that lands on another real word is dropped from the count — « bian »
+  is a word, so answering about it was never the bug.

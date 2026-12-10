@@ -118,7 +118,9 @@ const CASES = [
     ['doubled letter caught', d.suggestions.includes('pomme')],
   ]],
   ['francais', (d) => [
-    ['missing accent caught', d.suggestions[0] === 'français'],
+    // An accent left off is not a guess any more: the word itself comes up.
+    ['missing accent resolved', d.headword === 'français' && d.found],
+    ['shown as what was typed', d.asked === 'francais'],
   ]],
   ['souvenir', (d) => [
     ['noun and verb', posList(d).some((p) => p.startsWith('Noun')) && posList(d).some((p) => p.startsWith('Verb'))],

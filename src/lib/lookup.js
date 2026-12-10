@@ -15,6 +15,8 @@ const settle = (p, fallback) => p.catch(() => fallback);
 
 const EMPTY_EX = { items: [], more: false, total: 0, page: 1 };
 
+const bare = (w) => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
 const SHOWN = 12;
 
 // The sentences Wiktionary prints under its own definitions, shortest first,
@@ -179,6 +181,15 @@ async function resolve(raw) {
     const hit = await entryFor(word, i === singles.length - 1);
     if (hit.found) return word === asked ? hit : { ...hit, asked };
     if (i === singles.length - 1) {
+      // A missing accent is not really a guess: « decider » can only be
+      // « décider ». Anything else — a doubled letter, two letters swapped —
+      // stays a suggestion for the reader to pick.
+      const accentOnly = (hit.suggestions || []).find((g) => bare(g) === bare(word));
+      if (accentOnly) {
+        const fixed = await entryFor(accentOnly, false);
+        if (fixed.found) return { ...fixed, asked };
+      }
+
       // Several words, none of them in the dictionary: translate it instead of
       // insisting it is a word somebody misspelt.
       if (words > 1) {

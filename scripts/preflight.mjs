@@ -80,7 +80,7 @@ ok('package carries no test or source-map files',
   !execFileSync('unzip', ['-Z1', zip]).toString().split('\n').some((f) => /\.map$|^test\//.test(f)));
 
 // --- the suites ------------------------------------------------------------
-for (const suite of ['test/lookup.test.mjs', 'test/corpus.test.mjs', 'test/e2e.mjs']) {
+for (const suite of ['test/lookup.test.mjs', 'test/corpus.test.mjs', 'test/typos.test.mjs', 'test/e2e.mjs']) {
   let out = '';
   let passed = true;
   try { out = execFileSync('node', [join(root, suite)], { cwd: root, encoding: 'utf8' }); }

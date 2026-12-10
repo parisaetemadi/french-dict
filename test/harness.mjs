@@ -79,3 +79,4 @@ globalThis.fetch = async (url, opts) => {
 
 export const { lookup, sentencesFor } = await import(`${root}src/lib/lookup.js`);
 export const { tableOf, lemmaOf } = await import(`${root}src/lib/conjugation.js`);
+export const { knows } = await import(`${root}src/lib/spell.js`);

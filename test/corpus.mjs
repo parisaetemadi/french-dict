@@ -30,13 +30,19 @@ export const CORPUS = [
   ['heureuses', { want: 'heureuses' }],
   ['claire', { want: 'claire' }],
 
+  // an accent left off is not a guess: these must land on the word itself
+  ['ecrire', { want: 'écrire', conj: true }],
+  ['francais', { want: 'français' }],
+  ['decider', { want: 'décider', conj: true }],
+  ['tete', { want: 'tête' }],
+  ['ecole', { want: 'école' }],
+  ['deja', { want: 'déjà' }],
+
   // misspellings: the word does not exist, a correction must be offered
   ['chein', { suggest: 'chien' }],
   ['pome', { suggest: 'pomme' }],
   ['gratuitt', { suggest: 'gratuit' }],
   ['bonjur', { suggest: 'bonjour' }],
-  ['ecrire', { suggest: 'écrire' }],
-  ['francais', { suggest: 'français' }],
 
   // phrases: article dropped, or the phrase has a page of its own
   ['le mot', { want: 'mot' }],

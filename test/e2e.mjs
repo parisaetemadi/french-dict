@@ -97,7 +97,7 @@ for (const word of WORDS) {
   });
 
   if (word === 'francais') {
-    check(`${word}: offers français`, state.guesses.includes('français'), state.guesses.join(', '));
+    needsSources(`${word}: resolves to français`, state.word === 'français', `got ${state.word}`);
   } else if (word === 'le mot') {
     needsSources(`${word}: resolves to mot`, state.word === 'mot', `got ${state.word}`);
     needsSources(`${word}: shows what was asked`, /le mot/.test(state.asked || ''), state.asked || 'none');
