@@ -21,6 +21,8 @@ async function recording(word) {
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   try {
     if (msg?.type === 'lookup') { lookup(msg.word).then(reply, (e) => reply({ error: String(e) })); return true; }
+    // The pill warms a word up while the cursor is still travelling to it.
+    if (msg?.type === 'prefetch') { lookup(msg.word).catch(() => {}); reply({ ok: true }); return false; }
     if (msg?.type === 'examples') { examples(msg.word, msg.page).then(reply, () => reply({ items: [], more: false })); return true; }
     if (msg?.type === 'audio') { recording(msg.word).then((url) => reply({ url }), () => reply({ url: null })); return true; }
     if (msg?.type === 'conjugate') { tableOf(msg.lemma).then(reply, () => reply(null)); return true; }

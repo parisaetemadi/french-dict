@@ -152,6 +152,23 @@ for (const word of retries) {
   needsSources(`${word}: has definitions (retry)`, n > 0, `${n} senses`);
 }
 
+// A word already looked up must come back from chrome.storage, not the
+// network: the service worker is shut down between lookups, so without the
+// stored copy every repeat lookup would pay full price again.
+const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+const admin = await ctx.newPage();
+await admin.goto(`chrome-extension://${sw.url().split('/')[2]}/popup.html`);
+await admin.evaluate(() => chrome.runtime.sendMessage({ type: 'lookup', word: 'pomme' }));
+const stored = await admin.evaluate(() => new Promise((r) => {
+  chrome.storage.local.get('fd:w:pomme', (v) => r(v['fd:w:pomme'] || null));
+}));
+check('lookup is stored on disk', Boolean(stored?.v?.headword === 'pomme'),
+  stored ? `${JSON.stringify(stored).length} bytes` : 'nothing stored');
+const warmStart = Date.now();
+await admin.evaluate(() => chrome.runtime.sendMessage({ type: 'lookup', word: 'pomme' }));
+const warm = Date.now() - warmStart;
+check('repeat lookup is instant', warm < 300, `${warm}ms`);
+
 check('no failed requests', failedRequests.length === 0, failedRequests.slice(0, 3).join(' | '));
 check('no page errors', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));
 

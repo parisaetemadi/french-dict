@@ -14,10 +14,19 @@ const pages = (file) => Object.fromEntries(
 const EN = pages('en.json');
 const FR = pages('fr.json');
 
-const wikiResponse = (store, title) => ({
+const titlesOf = (u) => decodeURIComponent(u.split('titles=')[1]).split('|');
+
+const wikiResponse = (store, titles) => ({
   ok: true,
   status: 200,
-  json: async () => ({ query: { pages: [{ title, ...(store[title] ? { revisions: [{ slots: { main: { content: store[title] } } }] } : {}) }] } }),
+  json: async () => ({
+    query: {
+      pages: titles.map((title) => ({
+        title,
+        ...(store[title] ? { revisions: [{ slots: { main: { content: store[title] } } }] } : {}),
+      })),
+    },
+  }),
 });
 
 globalThis.chrome = { runtime: { getURL: (p) => `${root}src/${p}` } };
@@ -26,8 +35,8 @@ const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, opts) => {
   const u = String(url);
   if (u.startsWith('http') && live) return realFetch(u, opts);
-  if (u.includes('en.wiktionary.org')) return wikiResponse(EN, decodeURIComponent(u.split('titles=')[1]));
-  if (u.includes('fr.wiktionary.org')) return wikiResponse(FR, decodeURIComponent(u.split('titles=')[1]));
+  if (u.includes('en.wiktionary.org')) return wikiResponse(EN, titlesOf(u));
+  if (u.includes('fr.wiktionary.org')) return wikiResponse(FR, titlesOf(u));
   if (u.includes('tatoeba.org')) {
     const q = decodeURIComponent(new URL(u).searchParams.get('query'));
     const f = `tatoeba-${q}.json`;

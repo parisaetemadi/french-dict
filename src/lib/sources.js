@@ -12,51 +12,94 @@ const TIMEOUT = 8000;
 // Without this a stalled connection leaves the card on "…" for ever.
 const timed = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT) });
 
-// Wikimedia asks clients to make requests in series, and answers 429 to
-// bursts. One lookup needs up to four pages, so they are queued a beat apart
-// and a refusal is retried twice with a growing pause.
-let chain = Promise.resolve();
-const GAP = 250;
+// Wikimedia asks clients to make requests in series and answers 429 to bursts,
+// but the two Wiktionaries are separate services: queueing them against each
+// other only wastes time, so each host gets its own queue.
+const chains = new Map();
+const GAP = 120;
 
-function queued(fn) {
-  const run = chain.then(fn, fn);
-  chain = run.then(() => new Promise((r) => setTimeout(r, GAP)),
-    () => new Promise((r) => setTimeout(r, GAP)));
+function queued(host, fn) {
+  const prev = chains.get(host) || Promise.resolve();
+  const run = prev.then(fn, fn);
+  const settle = () => new Promise((r) => setTimeout(r, GAP));
+  chains.set(host, run.then(settle, settle));
   return run;
 }
 
-async function wikitext(host, title, attempt = 0) {
-  return queued(() => fetchWikitext(host, title, attempt));
+// One request can carry several titles, so a word and its infinitive cost one
+// round trip rather than two.
+async function wikiPages(host, titles, attempt = 0) {
+  const wanted = [...new Set(titles.filter(Boolean))];
+  if (!wanted.length) return new Map();
+  return queued(host, () => fetchPages(host, wanted, attempt));
 }
 
-async function fetchWikitext(host, title, attempt) {
+async function fetchPages(host, titles, attempt) {
   const url = `https://${host}/w/api.php?action=query&format=json&formatversion=2`
-    + `&prop=revisions&rvprop=content&rvslots=main&origin=*&titles=${encodeURIComponent(title)}`;
+    + `&prop=revisions&rvprop=content&rvslots=main&origin=*`
+    + `&titles=${titles.map(encodeURIComponent).join('%7C')}`;
   const r = await timed(url, { headers: { 'Api-User-Agent': UA } });
   if (r.status === 429 || r.status === 503) {
-    if (attempt >= 2) return null;
+    if (attempt >= 2) return new Map();
     await new Promise((res) => setTimeout(res, 600 * (attempt + 1)));
-    return fetchWikitext(host, title, attempt + 1);
+    return fetchPages(host, titles, attempt + 1);
   }
-  if (!r.ok) return null;
-  const page = (await r.json())?.query?.pages?.[0];
-  return page?.revisions?.[0]?.slots?.main?.content ?? null;
+  if (!r.ok) return new Map();
+
+  const body = await r.json().catch(() => null);
+  const out = new Map();
+  // MediaWiki may normalise a title (case, spacing); map the answer back to
+  // what was asked for, so a caller always finds what it requested.
+  const asked = new Map(titles.map((t) => [t.toLowerCase(), t]));
+  for (const n of body?.query?.normalized || []) {
+    asked.set(n.to.toLowerCase(), asked.get(n.from.toLowerCase()) ?? n.from);
+  }
+  for (const page of body?.query?.pages || []) {
+    const content = page?.revisions?.[0]?.slots?.main?.content;
+    if (!content) continue;
+    const key = asked.get(page.title.toLowerCase()) ?? page.title;
+    out.set(key, content);
+  }
+  return out;
 }
+
+const wikitext = async (host, title) => (await wikiPages(host, [title])).get(title) ?? null;
 
 export function audioUrl(file) {
   return file ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}` : null;
 }
 
+const EMPTY_EN = { entries: [], ipa: null };
+
+const readEnglish = (wiki) => {
+  const fr = frSection(wiki, 'en');
+  return fr ? { entries: entries(fr), ipa: ipaFromEnglish(fr) } : EMPTY_EN;
+};
+
 // Returns the English senses and, as a fallback, the IPA found on that page.
 export async function senses(word) {
-  const fr = frSection(await wikitext('en.wiktionary.org', word), 'en');
-  return fr ? { entries: entries(fr), ipa: ipaFromEnglish(fr) } : { entries: [], ipa: null };
+  return readEnglish(await wikitext('en.wiktionary.org', word));
+}
+
+// Several words from one request; a missing page yields an empty entry.
+export async function sensesOf(words) {
+  const pages = await wikiPages('en.wiktionary.org', words);
+  return new Map(words.map((w) => [w, readEnglish(pages.get(w) ?? null)]));
 }
 
 // One request to fr.wiktionary gives both the pronunciation and the
 // French-language definitions.
 export async function french(word) {
-  const fr = frSection(await wikitext('fr.wiktionary.org', word), 'fr');
+  return readFrench(await wikitext('fr.wiktionary.org', word));
+}
+
+export async function frenchOf(words) {
+  const pages = await wikiPages('fr.wiktionary.org', words);
+  return new Map(words.map((w) => [w, readFrench(pages.get(w) ?? null)]));
+}
+
+function readFrench(wiki) {
+  const fr = frSection(wiki, 'fr');
   if (!fr) return { ipa: null, audio: null, entries: [] };
   return { ...pronunciation(fr), entries: frEntries(fr) };
 }

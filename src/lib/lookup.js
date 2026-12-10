@@ -7,14 +7,11 @@
 // - results are remembered for the life of the worker; the same word is often
 //   looked up again on another page
 import { lemmaOf, tableOf } from './conjugation.js';
-import { senses, french, examples, audioUrl } from './sources.js';
+import { sensesOf, frenchOf, french, senses, examples, audioUrl } from './sources.js';
 import { suggest } from './spell.js';
+import { cached, remember } from './store.js';
 
 const settle = (p, fallback) => p.catch(() => fallback);
-
-// Looking a word up twice in a session is common (same word, different page).
-const recent = new Map();
-const REMEMBER = 60;
 
 // Same idea on the English side, used when fr.wiktionary could not be reached.
 const NON_VERB_EN = /^(Noun|Adjective|Adverb|Pronoun|Preposition|Conjunction|Interjection|Determiner|Numeral|Article|Proper noun)/;
@@ -98,7 +95,19 @@ export function candidates(raw) {
   return out.slice(0, 3);
 }
 
-export async function lookup(raw) {
+// The pill asks for a word before the click that opens it, so the same lookup
+// is often wanted twice within a second: the second one joins the first.
+const inflight = new Map();
+
+export function lookup(raw) {
+  const key = String(raw || '').trim().toLowerCase();
+  if (inflight.has(key)) return inflight.get(key);
+  const run = resolve(raw).finally(() => inflight.delete(key));
+  inflight.set(key, run);
+  return run;
+}
+
+async function resolve(raw) {
   const tries = candidates(raw);
   if (!tries.length) return { error: 'empty' };
 
@@ -112,31 +121,39 @@ export async function lookup(raw) {
 }
 
 async function entryFor(word, allowSuggestions) {
-  if (recent.has(word)) return recent.get(word);
+  const seen = await cached(word);
+  if (seen) return seen;
 
   const lemmas = await lemmaOf(word);
   const headword = word;
   const verb = lemmas?.[0] || null;
 
-  // Step one: the French page (definitions + pronunciation), the sentences and
-  // the offline conjugation. Wiktionary pages are queued, so asking for fewer
-  // of them is what keeps a lookup quick and off the rate limiter.
-  const [p, ex, conj] = await Promise.all([
-    settle(french(word), { ipa: null, audio: null, entries: [] }),
+  // Everything the entry can need from the network is asked for at once: each
+  // Wiktionary carries the word and its infinitive in a single request, and the
+  // two hosts answer in parallel. Deciding first and fetching after cost three
+  // round trips in series for no better answer.
+  const titles = verb && verb !== word ? [word, verb] : [word];
+  const [frPages, enPages, ex, conj] = await Promise.all([
+    settle(frenchOf(titles), new Map()),
+    settle(sensesOf(titles), new Map()),
     settle(examples(word, 1), { items: [], more: false, total: 0 }),
     verb ? settle(tableOf(verb), null) : null,
   ]);
+  const NO_FR = { ipa: null, audio: null, entries: [] };
+  const NO_EN = { entries: [], ipa: null };
+  const p = frPages.get(word) || NO_FR;
+  const own = enPages.get(word) || NO_EN;
 
   // `pomme` is a noun that happens to also be a form of `pommer`: a word with
   // a life of its own is not announced, or padded out, as a verb form.
-  let sense = { entries: [], ipa: null };
+  let sense = NO_EN;
   let standsAlone = p.entries.some((e) => NON_VERB_FR.has(e.pos));
 
-  // If the French page could not be fetched, ask the English one before
-  // assuming the word is nothing but a verb form.
+  // If the French page said nothing, the English one decides whether the word
+  // is anything more than a verb form.
   if (!standsAlone && !p.entries.length && verb && verb !== word) {
-    sense = await settle(senses(word), { entries: [], ipa: null });
-    standsAlone = sense.entries.some((e) => NON_VERB_EN.test(e.pos));
+    sense = own;
+    standsAlone = own.entries.some((e) => NON_VERB_EN.test(e.pos));
   }
 
   const inflection = Boolean(verb && verb !== word && !standsAlone);
@@ -145,14 +162,12 @@ async function entryFor(word, allowSuggestions) {
   // "imperfect of manger", so the infinitive's two pages are fetched instead.
   let allFrench = p.entries;
   if (inflection) {
-    const [lemmaEn, lemmaFr] = await Promise.all([
-      settle(senses(verb), { entries: [], ipa: null }),
-      settle(french(verb), { entries: [] }),
-    ]);
+    const lemmaEn = enPages.get(verb) || NO_EN;
+    const lemmaFr = frPages.get(verb) || NO_FR;
     sense = { entries: lemmaEn.entries.map((e) => ({ ...e, pos: `${e.pos} — ${verb}` })), ipa: lemmaEn.ipa };
     allFrench = [...p.entries, ...lemmaFr.entries.map((e) => ({ ...e, pos: `${e.pos} — ${verb}` }))];
   } else if (!sense.entries.length) {
-    sense = await settle(senses(word), { entries: [], ipa: null });
+    sense = own;
   }
 
   // A word that is only the feminine or plural of another: show that one.
@@ -166,8 +181,8 @@ async function entryFor(word, allowSuggestions) {
     baseWord = pointer.base;
     baseLabel = pointer.label;
     const [baseFr, baseEn] = await Promise.all([
-      settle(french(pointer.base), { entries: [] }),
-      settle(senses(pointer.base), { entries: [], ipa: null }),
+      settle(french(pointer.base), NO_FR),
+      settle(senses(pointer.base), NO_EN),
     ]);
     const tag = (e) => ({ ...e, pos: `${e.pos} — ${pointer.base}` });
     allFrench = [...baseFr.entries.map(tag), ...allFrench];
@@ -212,9 +227,6 @@ async function entryFor(word, allowSuggestions) {
 
   // Only successful entries are worth remembering: a miss may be retried later
   // as the last candidate, when it should also carry spelling suggestions.
-  if (found) {
-    if (recent.size >= REMEMBER) recent.delete(recent.keys().next().value);
-    recent.set(word, result);
-  }
+  if (found) remember(word, result);
   return result;
 }

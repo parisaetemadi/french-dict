@@ -76,6 +76,7 @@
       pill.addEventListener('mousedown', (ev) => { ev.preventDefault(); ev.stopPropagation(); open(text, rect); });
       document.body.append(pill);
       place(pill, rect);
+      Promise.resolve(window.FD.ask({ type: 'prefetch', word: text })).catch(() => {});
     }, 10);
   });
 
