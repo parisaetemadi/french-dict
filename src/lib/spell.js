@@ -156,12 +156,24 @@ export async function suggest(word, limit = 4) {
   const shape = pairs(strip(w));
   const seen = new Set();
   const hits = [];
-  for (const c of pool) {
-    if (c === w || seen.has(c)) continue;
-    if (Math.abs(c.length - w.length) > 2) continue;
-    const s = score(w, c, doubles) - everyday(c);
-    if (s <= 2) { hits.push([s, c]); seen.add(c); }
-  }
+  const scan = (candidates) => {
+    for (const c of candidates) {
+      if (c === w || seen.has(c)) continue;
+      if (Math.abs(c.length - w.length) > 2) continue;
+      const s = score(w, c, doubles) - everyday(c);
+      if (s <= 2) { hits.push([s, c]); seen.add(c); }
+    }
+  };
+  scan(pool);
+
+  // A word whose first letter never got typed is in none of the files above:
+  // they are keyed by first letter. This one is keyed by the letter after it,
+  // so « ttendre » is looked for where « attendre » lives. There is always a
+  // near-miss that keeps its own first letter — « tendre » — so this is not
+  // something to fall back on; it is read every time, and the shape of the
+  // word decides between them.
+  const headless = await load('heads', w);
+  if (Array.isArray(headless)) scan(headless);
 
   // Among equally-distant candidates, the one that agrees with what was typed
   // for longest is almost always the word meant.

@@ -65,11 +65,9 @@ let headless = 0;
 for (const word of sample) {
   for (const { typo, kind } of bends(word)) {
     if (await isWord(typo, kind)) continue;
-    // The word list is held in files keyed by first letter, so a word whose
-    // first letter is gone is in a file this lookup never opens. Carrying a
-    // second copy of the list, keyed another way, is 4.5 MB for the rarest
-    // slip there is: counted and shown, not paid for.
-    if (kind === 'drop' && typo === word.slice(1)) { headless += 1; continue; }
+    // Words whose first letter is missing are covered by their own index now,
+    // and counted with everything else.
+    if (kind === 'drop' && typo === word.slice(1)) headless += 1;
     tested += 1;
     const d = await lookup(typo);
     const landed = d.found && strip(d.headword) === strip(word);
@@ -93,7 +91,7 @@ for (const [kind, [good, all]] of Object.entries(results)) {
 }
 const total = Object.values(results).reduce((a, [g]) => a + g, 0);
 console.log(`\ntypos: ${total}/${tested} reached the right word`);
-if (headless) console.log(`(${headless} with the first letter missing are a known gap, not counted)`);
+if (headless) console.log(`(${headless} of them had no first letter at all)`);
 
 // What each kind has to reach. A dropped letter can genuinely leave a word
 // nearer some other word — « chase » really is closer to « chasse » than to

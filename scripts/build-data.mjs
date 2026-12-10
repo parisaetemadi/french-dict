@@ -14,6 +14,13 @@ const require = createRequire(import.meta.url);
 const lefff = require('french-verbs-lefff/dist/conjugations.json');
 const frenchWords = require('an-array-of-french-words');
 
+// The shard a word falls in when its first letter never got typed: keyed on
+// the second letter, so « ttendre » is looked for where « attendre » is.
+const second = (w) => {
+  const c = w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()[1];
+  return /[a-z]/.test(c || '') ? c : null;
+};
+
 const shard = (w) => {
   const c = w.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()[0];
   return /[a-z]/.test(c) ? c : '_';
@@ -42,6 +49,24 @@ const addWord = (w) => {
 };
 for (const w of frenchWords) addWord(w);
 for (const lemma of Object.keys(lefff)) addWord(lemma);
+
+// Only words long enough to still be recognisable with a letter gone, and
+// short enough to be something anybody types.
+const heads = {};
+for (const set of Object.values(words)) {
+  for (const w of set) {
+    if (w.length < 4 || w.length > 14) continue;
+    const k = second(w);
+    if (k) (heads[k] ??= new Set()).add(w);
+  }
+}
+rmSync('src/data/heads', { recursive: true, force: true });
+mkdirSync('src/data/heads', { recursive: true });
+for (const [letter, set] of Object.entries(heads)) {
+  writeFileSync(`src/data/heads/${letter}.json`, JSON.stringify([...set].sort()));
+}
+console.log('heads', Object.keys(heads).length, 'shards,',
+  Object.values(heads).reduce((n, s) => n + s.size, 0), 'entries');
 
 rmSync('src/data/words', { recursive: true, force: true });
 mkdirSync('src/data/words', { recursive: true });
