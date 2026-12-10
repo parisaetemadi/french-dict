@@ -133,7 +133,10 @@
           const s = el('span', 'fd-form');
           s.append(document.createTextNode(r.display));
           s.title = 'Écouter';
-          s.addEventListener('click', () => speak(r.display, null, r.form));
+          // The pronoun is half the point of a conjugation table, so the whole
+          // line is spoken. Asking for a recording here would play one of the
+          // bare form and drop the « nous ».
+          s.addEventListener('click', () => speak(r.display));
           grid.append(s);
         }
         body.append(head, grid);

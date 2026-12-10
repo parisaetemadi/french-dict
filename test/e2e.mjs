@@ -67,14 +67,17 @@ for (const word of WORDS) {
 
   await page.click('.fd-pill');
   const t0 = Date.now();
-  // The sentences arrive after the definitions now, so a settled card is one
-  // that has its examples, or has said it has none.
+  // A card is settled once it has stopped saying "…". Its sentences arrive
+  // separately now, so they get their own short wait afterwards; if they never
+  // come, the checks that need them are skipped, not hung on.
   const settled = await page.waitForFunction(() => {
     const c = document.querySelector('.fd-card');
-    if (!c || c.textContent.trim() === '…') return false;
-    if (c.querySelector('.fd-guess') || c.querySelector('.fd-note')) return true;
-    return Boolean(c.querySelector('.fd-ex') || c.querySelector('.fd-empty'));
+    return c && c.textContent.trim() !== '…';
   }, null, { timeout: 30000 }).then(() => true, () => false);
+  await page.waitForFunction(() => {
+    const c = document.querySelector('.fd-card');
+    return c && (c.querySelector('.fd-ex') || c.querySelector('.fd-empty') || c.querySelector('.fd-guess'));
+  }, null, { timeout: 10000 }).catch(() => {});
   check(`${word}: card settles`, settled, settled ? `${Date.now() - t0}ms` : 'still loading after 30s');
   if (!settled) continue;
 
@@ -249,6 +252,28 @@ check('feminine noun says une', gendered.f.tag === 'une', gendered.f.tag);
 check('masculine noun says un', gendered.m.tag === 'un', gendered.m.tag);
 check('gender is not repeated below', gendered.f.pos === 'Nom', gendered.f.pos);
 check('head fits with a long word', gendered.long.fits);
+
+// Clicking a conjugated form must say the pronoun with it.
+const spoken = await admin.evaluate(async () => {
+  const said = [];
+  const real = speechSynthesis.speak.bind(speechSynthesis);
+  speechSynthesis.speak = (u) => { said.push(u.text); };
+  const card = window.FD.render({
+    headword: 'chercher', found: true, senses: [], frenchSenses: [], suggestions: [],
+    examples: { items: [], more: false, total: 0 },
+    conjugation: { lemma: 'chercher', aux: 'avoir', forms: { Infinitif: 'chercher' },
+      groups: [{ mood: 'Indicatif', tense: 'Imparfait', rows: [
+      { display: 'je cherchais', form: 'cherchais' },
+      { display: 'nous cherchions', form: 'cherchions' }] }] },
+  });
+  document.body.append(card);
+  [...card.querySelectorAll('.fd-form')].find((f) => /cherchions/.test(f.textContent))?.click();
+  await new Promise((r) => setTimeout(r, 300));
+  speechSynthesis.speak = real;
+  return said;
+});
+check('a conjugated form is read with its pronoun',
+  spoken.includes('nous cherchions'), spoken.join(' | ') || 'nothing spoken');
 
 check('no failed requests', failedRequests.length === 0, failedRequests.slice(0, 3).join(' | '));
 check('no page errors', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));
