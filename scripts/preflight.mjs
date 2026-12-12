@@ -87,7 +87,10 @@ for (const suite of ['test/lookup.test.mjs', 'test/corpus.test.mjs', 'test/typos
   catch (e) { out = (e.stdout || '') + (e.stderr || ''); passed = false; }
   const last = out.trim().split('\n').filter(Boolean).pop() || '';
   const limited = /rate-limiting this machine/.test(out);
+  const failed = out.split('\n').filter((l) => l.startsWith('\u2717')).map((l) => l.slice(1).trim());
   ok(suite, passed, `${last.replace(/\s+/g, ' ').slice(0, 52)}${limited ? ' (sources rate-limited)' : ''}`);
+  for (const f of failed) console.error(`    ${suite}: ${f}`);
+  if (!passed && !failed.length) console.error(out.trim().split('\n').slice(-25).join('\n'));
 }
 
 let bad = 0;

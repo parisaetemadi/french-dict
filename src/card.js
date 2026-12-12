@@ -403,6 +403,8 @@
     });
     const toggle = el('div', 'fd-lang');
     const sensesBox = el('div');
+    let frDraw = () => {};
+    let chosen = false;
 
     const drawSenses = (lang) => {
       sensesBox.textContent = '';
@@ -440,7 +442,7 @@
       const b = el('button', 'fd-langbtn', label);
       b.dataset.lang = code;
       b.title = code === 'fr' ? 'Définitions en français' : 'English definitions';
-      b.addEventListener('click', () => { setLang(code); drawSenses(code); });
+      b.addEventListener('click', () => { chosen = true; setLang(code); frDraw(code); });
       toggle.append(b);
     }
 
@@ -457,11 +459,25 @@
     if (data.suggestions?.length) card.append(guesses(card, data.suggestions));
 
     card.append(sensesBox);
-    drawSenses(data.senses?.length ? 'en' : 'fr');
-    prefs().then(({ lang }) => drawSenses(lang));
 
-    if (data.conjugation) card.append(conjugationBlock(data.conjugation));
-    card.append(examplesBlock(data));
+    // Conjugation and examples are French; on the EN tab they repeat what the
+    // FR tab already shows, so they are built once and hidden there.
+    const frOnly = [];
+    if (data.conjugation) frOnly.push(conjugationBlock(data.conjugation));
+    frOnly.push(examplesBlock(data));
+
+    const draw = (lang) => {
+      drawSenses(lang);
+      for (const node of frOnly) node.hidden = lang !== 'fr';
+    };
+    frDraw = draw;
+
+    // First paint happens before the saved language is known, so the French
+    // blocks stay visible until it is: hiding then showing them again flickers.
+    drawSenses(data.senses?.length ? 'en' : 'fr');
+    prefs().then(({ lang }) => { if (!chosen) draw(lang); });
+
+    for (const node of frOnly) card.append(node);
     card.append(el('div', 'fd-foot', 'Wiktionnaire · Tatoeba'));
     return card;
   }

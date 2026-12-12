@@ -127,6 +127,8 @@ for (const word of WORDS) {
   check(`${word}: no font errors`, !fonts.some((f) => f.endsWith('error')), fonts.join(' '));
 
   if (state.hasMore) {
+    // Examples live on the FR tab only, so make sure that is the one shown.
+    await page.evaluate(() => document.querySelector('.fd-langbtn[data-lang="fr"]')?.click());
     const before = await page.$$eval('.fd-ex', (n) => n.length);
     await page.click('.fd-more .fd-btn');
     await page.waitForTimeout(4000);
@@ -274,6 +276,36 @@ const spoken = await admin.evaluate(async () => {
 });
 check('a conjugated form is read with its pronoun',
   spoken.includes('nous cherchions'), spoken.join(' | ') || 'nothing spoken');
+
+// The EN tab shows the English meaning only: conjugation and the French
+// examples are already on the FR tab.
+const tabs = await admin.evaluate(async () => {
+  const card = window.FD.render({
+    headword: 'chuter', found: true,
+    senses: [{ pos: 'Verb', senses: [{ gloss: 'to fall', examples: [] }] }],
+    frenchSenses: [{ pos: 'Verbe', senses: [{ gloss: 'Tomber.', examples: [] }] }],
+    suggestions: [],
+    examples: { items: [{ fr: 'Les prix ont chuté cette année.', en: '' }], more: false, total: 1 },
+    conjugation: { lemma: 'chuter', aux: 'avoir', forms: { Infinitif: 'chuter' },
+      groups: [{ mood: 'Indicatif', tense: 'Présent', rows: [{ display: 'je chute', form: 'chute' }] }] },
+  });
+  document.body.append(card);
+  const vis = (s) => [...card.querySelectorAll(s)].filter((n) => n.offsetParent !== null).length;
+  const state = () => ({ tenses: vis('.fd-tense'), examples: vis('.fd-ex'),
+    senses: [...card.querySelectorAll('.fd-senses li')].map((n) => n.textContent.trim()) });
+  const press = async (code) => {
+    card.querySelector(`.fd-langbtn[data-lang="${code}"]`).click();
+    await new Promise((r) => setTimeout(r, 50));
+    return state();
+  };
+  return { en: await press('en'), fr: await press('fr') };
+});
+check('EN tab hides the conjugation', tabs.en.tenses === 0, `${tabs.en.tenses} tenses`);
+check('EN tab hides the French examples', tabs.en.examples === 0, `${tabs.en.examples} examples`);
+check('EN tab keeps the English meaning', tabs.en.senses.join('') === 'to fall',
+  tabs.en.senses.join(' | '));
+check('FR tab still shows the conjugation', tabs.fr.tenses > 0, `${tabs.fr.tenses} tenses`);
+check('FR tab still shows the examples', tabs.fr.examples > 0, `${tabs.fr.examples} examples`);
 
 check('no failed requests', failedRequests.length === 0, failedRequests.slice(0, 3).join(' | '));
 check('no page errors', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));
